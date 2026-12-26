@@ -1,19 +1,19 @@
 #!/bin/sh
 # ABAYOS USB automount helper.
 #
-# Dipanggil udev/systemd saat penyimpanan USB dicolok:
-#   abayos-automount add <device>     mount ke /media/abayos/<label-atau-uuid>
-#   abayos-automount remove <device>  bersihkan mount yang sudah dicabut
-#   abayos-automount scan             mount semua USB storage yang belum ter-mount
+# Invoked by udev/systemd when USB storage is plugged in:
+#   abayos-automount add <device>     mount to /media/abayos/<label-or-uuid>
+#   abayos-automount remove <device>  clean up after removal
+#   abayos-automount scan             mount all unmounted USB storage
 #
-# Disk yang sudah ter-mount di mana pun (mis. HDD di fstab) selalu dilewati,
-# jadi tidak pernah ada mount ganda. Filesystem yang didukung:
+# Disks already mounted anywhere (e.g. an HDD in fstab) are always
+# skipped, so nothing is ever double-mounted. Supported filesystems:
 # NTFS, exFAT, FAT32/vfat, ext2/3/4, XFS, Btrfs, F2FS.
 #
-# Variabel lingkungan (untuk pengujian):
-#   ABAYOS_AUTOMOUNT_ROOT   folder induk mount (bawaan /media/abayos)
-#   ABAYOS_AUTOMOUNT_STATE  folder state (bawaan /run/abayos-automount)
-#   ABAYOS_AUTOMOUNT_FORCE  1 = lewati cek bus USB (uji loop device)
+# Environment variables (for testing):
+#   ABAYOS_AUTOMOUNT_ROOT   mount parent directory (default /media/abayos)
+#   ABAYOS_AUTOMOUNT_STATE  state directory (default /run/abayos-automount)
+#   ABAYOS_AUTOMOUNT_FORCE  1 = skip the USB bus check (loop-device tests)
 set -u
 
 ROOT="${ABAYOS_AUTOMOUNT_ROOT:-/media/abayos}"

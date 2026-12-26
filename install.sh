@@ -1,9 +1,12 @@
 #!/bin/sh
-# ABAYOS installer untuk Armbian/Debian (STB ARM64 dan x86_64).
-# Pemakaian:
-#   sudo ./install.sh                 # GUI di port 80 (bawaan, seperti CasaOS)
-#   sudo ABAYOS_PORT=8899 ./install.sh  # bila port 80 dipakai aplikasi lain
-# Aman dijalankan ulang: data di /opt/abayos/data tidak dihapus.
+# ABAYOS installer for Armbian/Debian (ARM64 STBs and x86_64).
+#
+# Usage:
+#   sudo ./install.sh                   # GUI on port 80 (default)
+#   sudo ABAYOS_PORT=8899 ./install.sh  # if port 80 is already in use
+#
+# Safe to re-run for upgrades: data in /opt/abayos/data is preserved.
+# See README.md for requirements and the full installation guide.
 set -eu
 
 PORT="${ABAYOS_PORT:-80}"

@@ -1,5 +1,5 @@
 [Unit]
-Description=ABAYOS automount scan (USB storage yang sudah tercolok)
+Description=ABAYOS automount scan (already-connected USB storage)
 After=local-fs.target
 
 [Service]

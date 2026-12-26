@@ -1,4 +1,4 @@
-# Data runtime ABAYOS — jangan pernah masuk repo
+# ABAYOS runtime data — never commit
 data/
 *.bak
 *.bak-*

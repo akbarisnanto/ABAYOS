@@ -6,7 +6,7 @@ Wants=network-online.target
 [Service]
 ExecStart=/usr/bin/python3 /opt/abayos/abayos.py
 WorkingDirectory=/opt/abayos
-# Port GUI bawaan 80. Ganti bila bentrok, mis. CasaOS memakai port 80:
+# GUI port defaults to 80. Uncomment to use another port:
 # Environment=ABAYOS_PORT=8899
 Environment=ABAYOS_DATA=/opt/abayos/data
 Restart=on-failure

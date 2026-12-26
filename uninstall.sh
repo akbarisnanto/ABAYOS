@@ -1,9 +1,10 @@
 #!/bin/sh
-# Uninstall ABAYOS. Bawaan: hanya menghentikan service dan menghapus program;
-# data (akun, pengaturan, wallpaper) dan aplikasi terinstall TIDAK dihapus.
-#   sudo ./uninstall.sh            # hapus program, simpan data
-#   sudo ./uninstall.sh --purge    # hapus juga data ABAYOS (akun/pengaturan)
-# Aplikasi Docker yang sudah terinstall tidak pernah dihapus script ini.
+# ABAYOS uninstaller.
+#
+#   sudo ./uninstall.sh            # remove the program, keep data
+#   sudo ./uninstall.sh --purge    # also delete ABAYOS data (accounts/settings)
+#
+# Installed Docker applications and their data are never removed.
 set -eu
 INSTALL_DIR="${ABAYOS_INSTALL_DIR:-/opt/abayos}"
 [ "$(id -u)" = "0" ] || { echo "Jalankan sebagai root: sudo ./uninstall.sh" >&2; exit 1; }

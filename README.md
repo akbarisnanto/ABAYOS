@@ -1,29 +1,141 @@
 # ABAYOS
 
-[English](README.en.md)
+**A lightweight cluster manager for Armbian set-top boxes.**
 
-![Dashboard ABAYOS](docs/screenshot.png)
+ABAYOS is a web GUI that turns one or more small ARM64 boxes into a
+managed home server cluster: per-node CPU, RAM, and storage monitoring,
+one-click Docker app installs from the built-in app catalog, multi-user access
+control, and plug-and-play node joining. It is designed for people who
+have never used Docker, and for hardware that cannot afford heavy
+management software — the entire program is a single Python file
+(standard library plus PyYAML) with static web assets, and it uses only
+tens of megabytes of RAM.
 
-Cluster manager web GUI ringan untuk STB Armbian (ARM64), dibuat untuk pemula.
-Menggantikan peran CasaOS: dashboard status tiap node (CPU/RAM/storage),
-app store satu klik dari katalog CasaOS (disaring ARM64), multi-user dengan
-hak akses, file manager khusus admin, dan tambah node plug-and-play.
+![ABAYOS dashboard](docs/screenshot.png)
 
-Satu file Python (stdlib + PyYAML), RAM puluhan MB. Controller jalan di node
-utama; node lain menjalankan agent yang sama.
+> **Project status.** ABAYOS is young software. It is developed and
+> tested primarily on a single Armbian STB (Amlogic S905X, ~1.9 GB RAM).
+> Cross-node operations are tested with a loopback agent; a cluster of
+> two physical STBs has **not** been verified yet. Keep backups of
+> anything important, and read [Security](#security) before exposing
+> ABAYOS beyond your home network.
 
-## Install controller (node utama)
+## Contents
 
-Syarat: Armbian/Debian dengan systemd, akses root, dan Docker
-(installer memasang dependensi yang kurang lewat apt).
+- [Why ABAYOS](#why-abayos)
+- [Features](#features)
+- [Requirements](#requirements)
+- [Quick start](#quick-start)
+- [First run](#first-run)
+- [Installing applications](#installing-applications)
+- [Adding a node](#adding-a-node)
+- [Users and permissions](#users-and-permissions)
+- [Architecture](#architecture)
+- [Security](#security)
+- [Updating and uninstalling](#updating-and-uninstalling)
+- [Backup and restore](#backup-and-restore)
+- [Configuration](#configuration)
+- [Troubleshooting](#troubleshooting)
+- [Limitations](#limitations)
+- [Contributing](#contributing)
+- [License](#license)
 
-Install satu baris:
+## Why ABAYOS
+
+Most home-server dashboards manage a single machine, and every account
+is a full administrator. ABAYOS keeps the beginner-friendly model — a
+dashboard of app icons and a one-click app store — and adds the pieces
+a small multi-box setup needs:
+
+- **Multiple nodes, one dashboard.** Additional STBs join with a pairing
+  code and admin approval; there is no Kubernetes, no Swarm, and no
+  separate control plane to operate.
+- **Real access control.** Admins can do everything; regular users get
+  only the permissions an admin grants, enforced in the backend.
+- **Honest resource use.** One Python process per node, no database
+  server, no build step. It runs comfortably next to your containers on
+  a 2 GB box.
+- **Existing installs are recognized.** Containers already on the box —
+  are detected and shown with their proper names and icons. Nothing has
+  to be reinstalled to be managed.
+
+## Features
+
+**Monitoring**
+- Live per-node dashboard: CPU and RAM gauges, temperature, load, swap,
+  uptime, and per-disk storage with SMART health badges where available.
+- Offline nodes are shown as offline. ABAYOS never fails over
+  automatically; the admin decides what happens next.
+
+**Applications**
+- App Store with a curated catalog filtered to ARM64, loaded
+  lazily so the dashboard stays light. Already-installed apps are marked
+  as such instead of offering a duplicate install.
+- One-click install with automatic or manual node placement (the node
+  with the most free RAM is suggested), automatic or manual data folder,
+  automatic host-port shifting on conflicts, and regenerated default
+  secrets.
+- Multi-container apps appear as a single icon with a combined status
+  (running / partial / stopped). Start, stop, restart, logs, and
+  uninstall act on the whole app in a safe component order; restarting
+  never starts a component you deliberately stopped.
+- Custom installs from a simple form or your own `docker-compose.yml`,
+  with a mandatory preview. Dangerous compose options (`privileged`,
+  host networking, `docker.sock` mounts, `build:`, dangerous
+  capabilities, host paths outside the app folder, `/DATA`, and `/media`)
+  are rejected.
+- Update checks against public registries, with one-click updates that
+  back up the compose definition and old image first, verify the app
+  comes back up, and roll back automatically if it does not.
+- App detail view with combined and per-component CPU/RAM, copyable
+  access address, mounts, and — for ABAYOS-managed apps — editing the
+  host port or data folder without uninstalling.
+- Move an ABAYOS-managed app to another node, with checksum-verified
+  data transfer and rollback on failure.
+
+**Administration**
+- Multi-user accounts with per-feature permissions; admin-only file
+  manager and web terminal.
+- Two-panel file manager (source/destination) that copies within a node
+  or between nodes, with explicit conflict policies. Sources are never
+  deleted.
+- USB automount: plug in a flash drive, HDD, or SSD and it mounts under
+  `/media/abayos/<label>` and appears in the storage panel and file
+  manager. NTFS, exFAT, FAT32, ext2/3/4, XFS, Btrfs, and F2FS are
+  supported; already-mounted disks are never double-mounted, and safe
+  eject is refused while a running container uses the disk.
+- Optional local HTTPS with a self-signed certificate, PWA support, and
+  a documented Cloudflare Tunnel + Access setup for remote access.
+- Backup and restore of accounts, settings, and app definitions.
+- Indonesian and English UI, per-user wallpaper, language, metrics
+  interval, and drag-to-reorder app icons.
+
+## Requirements
+
+| Requirement | Notes |
+|---|---|
+| Operating system | Armbian, Debian, or Ubuntu with **systemd** (the installer assumes `apt`). Primary target: ARM64 Armbian STB. x86_64 also works; other architectures are untested. |
+| Privileges | Root (`sudo`) for installation. |
+| Docker | Docker Engine with the Compose v2 plugin. If missing, the installer installs `docker.io` and `docker-compose-v2` via apt. |
+| Memory | ~512 MB RAM or more for the box overall. ABAYOS itself uses tens of MB; your apps need their own. |
+| Port | **80** free for the GUI (the default), or install on another port. |
+| Network | Internet access during installation and when installing apps (catalog and images are downloaded). |
+
+The installer also apt-installs any missing dependencies: `python3`,
+`python3-yaml`, `openssl` (optional local HTTPS), `smartmontools` (disk
+health), and `ntfs-3g` + `exfat-fuse` (USB automount).
+
+## Quick start
+
+On the STB, as root:
 
 ```sh
 curl -fsSL https://github.com/akbarisnanto/ABAYOS/archive/refs/heads/main.tar.gz | tar xz && cd ABAYOS-main && sudo ./install.sh
 ```
 
-Atau manual dari git:
+This downloads the current `main` branch and runs the installer. As with
+any download-and-run install, you are trusting this repository; if you
+prefer to read the code first, the manual install is three commands:
 
 ```sh
 git clone https://github.com/akbarisnanto/ABAYOS.git abayos
@@ -31,412 +143,276 @@ cd abayos
 sudo ./install.sh
 ```
 
-Panduan install lengkap bahasa Inggris: [README.en.md](README.en.md).
-
-GUI jalan di **port 80** (seperti CasaOS). Buka `http://<IP-STB>`,
-buat akun admin pertama. Selesai.
-
-Bila port 80 sudah dipakai aplikasi lain (mis. CasaOS), installer
-berhenti dan memberi tahu pemakainya. Pasang di port lain dengan:
+The installer checks the architecture, distro, systemd, and target port;
+installs missing dependencies; copies the program to `/opt/abayos`;
+installs the `abayos` systemd service (starts at boot) and the USB
+automount rules; waits until the GUI answers; and prints the address to
+open. If another program already holds port 80, the
+installer stops and names it instead of breaking it. To run ABAYOS
+alongside it, install on a different port:
 
 ```sh
-sudo ABAYOS_PORT=8899 ./install.sh   # lalu buka http://<IP-STB>:8899
+sudo ABAYOS_PORT=8899 ./install.sh   # then open http://<STB-IP>:8899
 ```
 
-Installer aman dijalankan ulang untuk upgrade: data akun/pengaturan di
-`/opt/abayos/data` tidak dihapus. Uninstall: `sudo ./uninstall.sh`
-(data disimpan; `--purge` menghapus data ABAYOS juga; aplikasi Docker
-terinstall tidak pernah dihapus).
+Re-running the installer is the supported upgrade path: accounts,
+settings, and data in `/opt/abayos/data` are preserved.
 
-Konfigurasi lewat environment variable (lihat `config.example.env`):
-`ABAYOS_PORT` (bawaan 80), `ABAYOS_DATA`, `ABAYOS_APPS`.
-HTTPS lokal opsional tetap di port terpisah (bawaan 8443, bisa diganti
-di Pengaturan) agar tidak bentrok dengan layanan HTTPS lain di 443.
+> Installer messages are currently in Indonesian. The web GUI can be
+> switched to English in Settings.
 
-## Tambah node baru (plug and play)
+Find the STB's address with `hostname -I` on the box, or in your
+router's client list. A DHCP reservation is recommended so the address
+does not change.
 
-1. Di ABAYOS (login admin) buka menu **Node** → **Buat Kode Pairing**.
-2. Di STB baru (Armbian + Docker terpasang), salin folder ABAYOS lalu jalankan:
+## First run
+
+1. Open `http://<STB-IP>` (add `:PORT` if you installed on a non-default
+   port).
+2. Create the first **admin** account. There is no default password;
+   choose one of at least 8 characters.
+3. Log in. Existing Docker applications are already on the dashboard.
+
+## Installing applications
+
+Open the **App Store** icon, search or pick a category, and click an app
+for its description. **Install** opens a short wizard: placement
+(automatic, with the freest node suggested, or manual) and data folder
+(automatic under `/DATA/AppData/abayos/<app>`, or manual under `/DATA`
+or `/media`). ABAYOS pulls the image, shifts conflicting host ports,
+regenerates catalog default secrets, starts the app, and shows progress
+in the GUI.
+
+For anything not in the catalog, use **Install Custom** (form or pasted
+compose file, always previewed first). Day-to-day management lives in
+each app's three-dot menu: Open, Start, Stop, Restart, Detail, Logs,
+Check Update, Move to Another Node, and Uninstall (admin only).
+Uninstall asks before deleting data, and only offers deletion when the
+data folder is unambiguously ABAYOS-owned; data on USB disks, shared
+folders, and protected apps is never deleted automatically.
+
+## Adding a node
+
+You need a second Armbian/Debian box on the same network with Docker,
+Python 3, and PyYAML. Running `sudo ./install.sh` there installs those
+dependencies (and a controller GUI you can disable afterwards with
+`sudo systemctl disable --now abayos` if the box should only be a node).
+
+1. In ABAYOS, as admin, open **Nodes → Create Pairing Code**.
+2. On the new box, from the ABAYOS folder, run the agent once:
 
    ```sh
-   python3 abayos.py --agent --controller http://<IP-node-utama> --code KODE
-   # tambah :PORT bila controller bukan port 80, mis. http://192.168.1.10:8899
+   python3 abayos.py --agent --controller http://<main-node-IP> --code CODE
+   # add :PORT if the controller is not on port 80
    ```
 
-3. Kembali ke ABAYOS menu **Node**, klik **Setujui** pada node yang menunggu.
-   Agent menerima token otomatis dan node langsung muncul di dashboard.
-4. Agar agent jalan terus saat boot, pasang `abayos-agent.service`
-   (sesuaikan IP controller), lalu `systemctl enable --now abayos-agent`.
+3. Back in **Nodes**, approve the pending node. The agent receives its
+   token automatically and the node appears on the dashboard.
+4. To start the agent at boot, edit `abayos-agent.service` so
+   `--controller` points at your main node, then:
 
-## Fitur MVP
+   ```sh
+   sudo cp abayos-agent.service /etc/systemd/system/
+   sudo systemctl daemon-reload
+   sudo systemctl enable --now abayos-agent
+   ```
 
-- Dashboard: kartu Status sistem (gauge CPU + suhu, gauge RAM + total) dan kartu
-  Penyimpanan per disk (model, Digunakan/Jumlah, bar, badge Sehat dari SMART
-  `smartctl -d sat` dengan cache 10 menit; disk tanpa SMART tampil "Tidak terbaca").
-  Panah/gear membuka detail load, uptime, swap, dan atribut SMART. Node mati
-  ditandai offline.
-- Aplikasi terpasang terbaca dari Docker + metadata CasaOS. Aplikasi
-  multi-container (mis. Maybe, Immich, LAMP) tampil sebagai satu ikon
-  dengan status gabungan (jalan/sebagian/berhenti); tombol Detail
-  menampilkan komponennya. Start/stop/restart/log di level aplikasi
-  berlaku ke semua komponen dengan urutan aman (db/cache dulu saat
-  start, utama dulu saat stop; restart tidak menyalakan komponen yang
-  sengaja dimatikan), dan per container tetap bisa dari Detail.
-- App Store dari katalog CasaOS (index v2, filter ARM64, cache lokal).
-  Install satu klik: penempatan node otomatis (paling lega) atau manual,
-  folder data otomatis atau manual, port bentrok digeser otomatis,
-  secret bawaan katalog digenerate ulang.
-- Multi-user: admin (semua) dan user biasa dengan izin per fitur
-  (lihat dashboard, kelola aplikasi, install, lihat log).
-  File manager hanya admin dan terbatas di /DATA dan /media.
-- UI Indonesia/Inggris.
-- **Automount USB**: colok flashdisk/HDD/SSD USB, langsung ter-mount ke
-  `/media/abayos/<label>` dan muncul di panel Penyimpanan + File Manager,
-  tanpa perintah terminal. Mendukung NTFS, exFAT, FAT32, ext2/3/4, XFS,
-  Btrfs, F2FS. Disk yang sudah ter-mount (mis. lewat fstab) dilewati,
-  tidak pernah mount ganda. Sebelum mencabut, admin klik disk →
-  **Lepas Aman (Eject)**; eject ditolak bila container berjalan memakainya.
+The agent connects **out** to the controller and opens no listening
+port, so no port forwarding is needed on the node. Keep every node on
+the same ABAYOS version as the controller; cross-node features refuse
+mismatched versions with a clear message rather than failing silently.
 
-## Keamanan
+## Users and permissions
 
-Password di-hash PBKDF2, sesi cookie HttpOnly (Secure bila login lewat
-HTTPS), hak akses ditegakkan di backend, agent memakai token pairing +
-persetujuan admin. HTTPS lokal opsional tersedia (lihat di bawah), tetapi
-jangan ekspos ABAYOS langsung ke internet; untuk akses luar pakai
-Cloudflare Tunnel + Cloudflare Access.
+Admins manage accounts under **Users**.
 
-## Data
+- **Admins** can do everything: apps, users, nodes, file manager,
+  terminal, and system settings.
+- **Regular users** can only use the features an admin grants them
+  (view dashboard, manage apps, install apps, view logs). The file
+  manager, uninstall, terminal, and system settings are always
+  admin-only. Permissions are enforced in the backend, not merely hidden
+  in the UI.
+- Admins can change roles/permissions and reset passwords. The last
+  remaining admin cannot be deleted or demoted.
+- Wallpaper, language, metrics interval, and icon order are per user.
 
-State di `data/state.json` (di samping abayos.py, atau `$ABAYOS_DATA`),
-katalog cache di `data/catalog.json`, aplikasi terinstall di
-`/DATA/AppData/abayos/<app>` (atau `$ABAYOS_APPS`).
+## Architecture
 
-## Uninstall aplikasi
+ABAYOS is deliberately small:
 
-Menu titik tiga (⋮) di kartu aplikasi → **Uninstall** (hanya admin). Konfirmasi
-menyebut nama aplikasi dan jumlah container yang dihapus. Pilihan hapus data
-hanya muncul bila folder data teridentifikasi aman: folder ABAYOS sendiri, atau
-satu folder `/DATA/AppData/<app>` yang tidak dipakai aplikasi lain. Data di HDD
-(`/media`), folder bersama, dan folder terlindungi (Nextcloud, Vaultwarden,
-Immich, dll.) tidak pernah dihapus otomatis — uninstall container saja dan
-datanya disimpan.
+- **Controller** (main node): serves the GUI and API, holds accounts,
+  settings, and the app catalog cache, and coordinates the nodes.
+- **Agent** (each additional node): the same `abayos.py` file run with
+  `--agent`. It reports metrics and app state, and executes commands
+  (install, start/stop, file copy, app move) sent by the controller over
+  an outbound connection authenticated with a per-node token.
+- **State** is a single JSON file plus app definitions on disk. There is
+  no database server and no message broker.
+- **Apps** are plain Docker Compose projects. ABAYOS-managed apps carry
+  labels and a stored definition; pre-existing containers are detected
+  from Docker and any metadata already present on the box.
 
-## Mengatur urutan ikon aplikasi
+The trade-off is explicit: no consensus, no automatic failover, and the
+controller is a single point of coordination. In return, the whole
+system is one readable Python file that a beginner's STB can run without
+noticing.
 
-Di grid Aplikasi Terpasang, tahan ikon sebentar lalu geser (HP) atau seret
-dengan mouse (desktop) untuk mengubah urutan, termasuk ikon App Store.
-Urutan tersimpan permanen per user di server (`app_order` di state), jadi
-tiap user punya urutannya sendiri dan bertahan setelah refresh/restart.
-Aplikasi baru muncul di akhir urutan.
+## Security
 
-## Melipat bagian beranda
+- Passwords are PBKDF2-hashed. Sessions use HttpOnly cookies, marked
+  `Secure` when you log in over HTTPS. Login and pairing attempts are
+  rate-limited.
+- Nodes join with a short-lived pairing code **plus** admin approval,
+  then authenticate with a per-node token. Removing a node invalidates
+  its token.
+- The web terminal is a real shell running as the ABAYOS process user —
+  on an STB, usually **full root**. It is admin-only, never opens
+  automatically, closes after 10 minutes idle (2 hours maximum), allows
+  at most 2 concurrent sessions, and never logs command contents. Over
+  plain HTTP on your LAN it is **not encrypted**.
+- **Do not expose ABAYOS directly to the internet** — no router port
+  forwarding. For remote access, use a Cloudflare Tunnel **with**
+  Cloudflare Access in front of it (a step-by-step guide is built into
+  Settings), or a VPN such as Tailscale.
+- Local HTTPS (Settings → HTTPS & Remote Access, default port 8443)
+  uses a self-signed certificate generated on the server. Your browser
+  will warn on first use; proceed only if the address is really your
+  server and the SHA-256 fingerprint matches the one ABAYOS shows. HTTP
+  on port 80 keeps working and is never force-redirected. With trusted
+  HTTPS (for example via a tunnel) ABAYOS can also be installed as a PWA.
+- Anyone with admin or install permission is effectively root on the
+  box. Grant those permissions only to people you trust.
 
-Judul "Node" dan "Aplikasi Terpasang" di beranda punya tombol panah untuk
-melipat/membuka isinya dengan animasi. Pilihan tiap bagian tersimpan di
-localStorage browser (seperti sidebar) dan bertahan setelah refresh. Saat
-bagian Node dilipat, polling metrics 2 detik berhenti; saat dibuka lagi
-angka langsung diperbarui.
+## Updating and uninstalling
 
-## Pengaturan
+Update by downloading the new version and re-running the installer with
+the same options you installed with; accounts, settings, and data are
+kept:
 
-Menu **Pengaturan** di side navbar berkelompok:
+```sh
+cd abayos && git pull && sudo ./install.sh
+```
 
-- **Tampilan** (semua user, per akun): wallpaper, bahasa Indonesia/English,
-  dan interval update CPU/RAM (1, 2, 5, atau 10 detik).
-- **Node & Waktu** (khusus admin): nama tampilan node utama dan node remote
-  (hostname asli tetap ditampilkan sebagai info; kosongkan nama node utama
-  untuk kembali ke bawaan), serta zona waktu global ABAYOS (WIB/WITA/WIT dan
-  zona dunia umum). Zona waktu ini hanya memengaruhi jam dan tampilan waktu
-  di ABAYOS; zona waktu sistem server tidak diubah.
-- **Akun Saya** (semua user): ganti password sendiri dengan verifikasi
-  password lama (minimal 8 karakter); sesi login lain dikeluarkan.
-- **Info Sistem**: versi ABAYOS, uptime server, alamat akses, zona waktu,
-  dan tombol restart ABAYOS khusus admin (hanya service `abayos`, dengan
-  konfirmasi; halaman menunggu lalu memuat ulang).
+Update agents on other nodes to the same version afterwards (replace
+`/opt/abayos/abayos.py` and the `static` folder, then
+`sudo systemctl restart abayos-agent`).
 
-Pengaturan pribadi tersimpan per user di server; pengaturan sistem khusus
-admin dan ditegakkan backend.
+Uninstall from the folder you installed from:
 
-## Wallpaper
+```sh
+sudo ./uninstall.sh           # remove the program, keep data
+sudo ./uninstall.sh --purge   # also delete ABAYOS data (accounts/settings)
+```
 
-Di menu Pengaturan → Tampilan ada pemilih wallpaper: enam wallpaper bawaan
-(gradasi CSS ringan, tanpa file gambar) atau unggah gambar sendiri
-(JPG/PNG/GIF/WebP, maks 5 MB). Pilihan tersimpan per user di server dan
-bertahan setelah refresh/restart; tiap user hanya bisa mengubah
-wallpaper-nya sendiri. File unggahan disimpan di
-`/DATA/AppData/abayos/wallpapers/` (atau `$ABAYOS_APPS/wallpapers/`),
-disajikan hanya untuk pemiliknya dengan cache privat, dan diberi overlay
-gelap agar teks tetap terbaca. Tombol "Kembali ke Bawaan" mengembalikan
-wallpaper awal tanpa menghapus unggahan.
+Installed Docker apps are **never** removed by the uninstaller. USB
+automount rules are removed and ABAYOS mounts under `/media/abayos` are
+unmounted.
 
-## Update aplikasi (v0.3.0)
+## Backup and restore
 
-Menu titik tiga di kartu aplikasi → **Cek Update** membandingkan digest image
-lokal dengan digest manifest di registry (Docker Hub, GHCR, lscr.io, dan
-registry publik lain; anonim, hanya metadata, tidak mengunduh layer).
-Tombol **Cek Semua Update** di judul Aplikasi Terpasang mengecek semua
-aplikasi di node online. Aplikasi yang punya image baru diberi badge
-**Update tersedia**; hasil cek tersimpan di server dan bertahan setelah
-refresh.
+Settings → **Backup & Restore** (admin only) downloads a zip containing
+settings, users (password hashes only, never plaintext), per-user icon
+order and wallpapers, and app definitions. Sessions, node tokens, the
+catalog cache, and app data are not included; the HTTPS private key
+never leaves the server. The backup contains password hashes and
+possibly secrets from app definitions — store it somewhere safe.
 
-Bila update tersedia, admin bisa **Update Sekarang** dari menu titik tiga:
-definisi compose dan image lama dicadangkan dulu (folder
-`data/update-backups/`, tiga terakhir per aplikasi; image lama ditandai
-`abayos-rollback/...`), image baru diunduh, hanya container yang image-nya
-berubah yang dibuat ulang, lalu diverifikasi jalan (termasuk healthcheck
-bila ada). Bila gagal start, ABAYOS rollback otomatis ke image lama.
-Komponen yang sedang berhenti (mis. machine learning Immich) tetap
-berhenti setelah update. Update hanya untuk aplikasi yang file compose-nya
-ditemukan (ABAYOS/custom, CasaOS, atau legacy dengan label compose Docker)
-dan image-nya ada di registry publik; image hasil build lokal, image yang
-di-pin digest (mis. postgres Immich), dan container tanpa compose
-ditandai tidak didukung/tidak bisa dicek. Registry privat yang butuh login
-belum didukung. Node agent harus menjalankan ABAYOS versi yang sama agar
-cek/update/custom install bisa jalan di node itu.
+Restore shows a summary first, then requires explicit confirmation and
+your admin password. It replaces users and settings and merges app
+definitions; containers, app data, and paired nodes are
+untouched, and a safety backup of the current state is taken first.
 
-## Install aplikasi custom (v0.3.0)
+Back up app data folders (`/DATA/AppData/...` and anything on USB
+disks) separately — the ABAYOS backup does not cover them.
 
-Di App Store → **Install Custom** (admin atau user berizin install):
-form sederhana (nama, image, port host/container, folder data, environment,
-command) atau tempel `docker-compose.yml` sendiri. Klik **Pratinjau** dulu
-untuk melihat layanan, image, port, volume, error, dan port bentrok.
-Port bentrok digeser otomatis ke port bebas bila opsi geser dicentang
-(bawaan), atau install ditolak bila tidak dicentang. Penempatan node dan
-folder data bisa otomatis/manual seperti katalog.
+## Configuration
 
-Demi keamanan, compose custom ditolak bila memakai `build:`, `privileged`,
-`network_mode/pid/ipc: host`, `devices`, capability berbahaya
-(SYS_ADMIN dll.), mount `docker.sock`, `env_file`, atau folder host di luar
-folder aplikasi/`/DATA`/`/media`. Aplikasi custom tampil sebagai ikon
-sendiri (judul dari form/nama), bisa di-start/stop/log/uninstall, dicek
-update-nya, dan definisinya ikut backup ABAYOS.
+Configuration is via environment variables (see `config.example.env`).
+The installer writes them into the systemd unit; to change them later,
+edit `/etc/systemd/system/abayos.service`, then run
+`sudo systemctl daemon-reload && sudo systemctl restart abayos`.
 
-## Backup & restore ABAYOS (v0.3.0)
+| Variable | Default | Meaning |
+|---|---|---|
+| `ABAYOS_PORT` | `80` | Controller GUI port |
+| `ABAYOS_DATA` | `/opt/abayos/data` | State: accounts, settings, wallpapers, catalog cache |
+| `ABAYOS_APPS` | `/DATA/AppData/abayos` | Data folders of ABAYOS-installed apps |
+| `ABAYOS_INSTALL_DIR` | `/opt/abayos` | Where the installer puts the program |
 
-Pengaturan → **Backup & Restore** (khusus admin): **Unduh Cadangan**
-mengunduh zip berisi pengaturan, user (salt+hash password saja, bukan
-plaintext), urutan ikon dan wallpaper per user (metadata + file unggahan),
-definisi aplikasi ABAYOS/custom, dan salinan definisi legacy CasaOS.
-Sesi login, token node/agent, katalog cache, dan data aplikasi tidak ikut.
-File cadangan berisi hash password dan kemungkinan secret di definisi
-aplikasi, jadi simpan di tempat aman.
+The optional local HTTPS port (default 8443) is set in Settings, not by
+environment variable. Agent mode:
+`python3 abayos.py --agent --controller <URL> [--code CODE] [--name NAME]`.
 
-**Restore dari File** menampilkan ringkasan isi cadangan dulu (user,
-definisi aplikasi, yang akan ditimpa, wallpaper), lalu butuh centang
-konfirmasi + password admin. Restore mengganti user dan pengaturan,
-menulis definisi aplikasi ABAYOS/custom dan wallpaper, tetapi tidak
-menyentuh container, data aplikasi, node yang sudah ter-pairing, atau file
-CasaOS (definisi legacy hanya referensi). Sebelum restore, ABAYOS membuat
-cadangan pengaman otomatis di `data/pre-restore/`. Bila akun admin yang
-sedang login tidak ada di cadangan, setelah restore ia logout dan harus
-login dengan akun dari cadangan. Definisi aplikasi hasil restore berlaku
-saat container dibuat ulang berikutnya (mis. lewat update), bukan langsung
-mengubah container yang sedang jalan.
+## Troubleshooting
 
-## Pencarian & kategori (v0.4.0)
+**Port 80 is already used.** Another program holds it;
+the installer prints which one. Stop that program, or install ABAYOS on
+another port: `sudo ABAYOS_PORT=8899 ./install.sh`.
 
-Beranda → **Aplikasi Terpasang** punya kotak pencarian yang memfilter ikon
-berdasarkan nama aplikasi/node (seret-urutan nonaktif selama pencarian aktif
-agar urutan tersimpan tidak terpotong). App Store punya pencarian yang sama
-plus chip kategori yang bisa diketuk (Semua/Media/Productivity/dst. dengan
-jumlahnya); badge kategori di kartu aplikasi juga bisa diketuk. Pencarian dan
-kategori bisa digabung. Katalog tetap lazy-load: tidak dimuat sebelum App
-Store dibuka.
+**Docker is missing or not answering.** The installer apt-installs
+Docker if absent. If it warns that Docker is not answering, check
+`systemctl status docker` and `journalctl -u docker -n 50`, fix Docker,
+then re-run the installer. ABAYOS starts without Docker, but app
+features need it.
 
-## Detail aplikasi & edit port/folder data (v0.4.0)
+**The GUI does not open.** On the STB, check `systemctl status abayos`
+and `journalctl -u abayos -n 50`, confirm the IP and port
+(`hostname -I`), and try `curl http://127.0.0.1/` on the box itself to
+separate network problems from ABAYOS problems.
 
-Menu titik tiga → **Detail** kini untuk semua aplikasi: status, total
-CPU/RAM gabungan komponennya (dari `docker stats`, di-cache 5 detik agar
-ringan di STB) plus CPU/RAM per komponen, alamat akses yang bisa disalin
-(tombol Salin Alamat, dengan fallback untuk HTTP LAN), mount folder, dan
-pengelola aplikasi (ABAYOS/CasaOS/legacy).
+**A new node does not appear.** Confirm the agent can reach the
+controller address (same LAN, correct IP and port), the pairing code is
+fresh, and you clicked **Approve** under Nodes. Agent errors appear in
+its terminal, or in `journalctl -u abayos-agent -n 50` when running as a
+service. Repeated wrong codes are rate-limited briefly.
 
-Khusus admin, aplikasi managed/custom ABAYOS bisa **edit port host dan
-folder data tanpa uninstall** dari Detail: aplikasi dihentikan terkendali,
-data dipindah (move) ke folder baru yang harus kosong/belum ada di `/DATA`
-atau `/media`, definisi compose dicadangkan (`data/edit-backups/`, tiga
-terakhir), container dibuat ulang dengan status jalan/berhenti seperti
-semula, lalu diverifikasi. Bila gagal jalan, rollback otomatis memulihkan
-port, folder, dan definisi semula. Peringatan di UI menyebut downtime
-singkat dan rute Cloudflare Tunnel port lama yang perlu disesuaikan sendiri.
-Aplikasi CasaOS/legacy hanya menampilkan info + salin alamat; edit ditolak
-backend dan alasannya dijelaskan di UI agar definisi CasaOS tidak bentrok.
-Folder data yang berupa named volume Docker atau mount tersebar tidak bisa
-dipindah dari ABAYOS dan alasannya ditampilkan.
+**An installed app does not open.** Check its status badge and logs
+(three-dot menu → Logs). If ABAYOS shifted the port on a conflict, use
+the address from the app's Detail page. Some apps need a minute on
+first start, and a few require HTTPS (for example, Vaultwarden's web
+vault refuses plain HTTP) — serve those through a tunnel or HTTPS
+hostname.
 
-## Terminal web (v0.5.0)
+**The App Store is empty.** The catalog is downloaded on first open.
+Check the STB's internet and DNS, then retry; it is cached afterwards.
 
-Menu **Terminal** di sidebar, **khusus admin** (ditegakkan backend: user
-biasa menerima 403, belum login 401). Ini shell server sungguhan sebagai
-user proses ABAYOS — di STB umumnya **root penuh**: perintah apa pun
-berjalan langsung di server dan bisa mengubah/menghapus apa saja,
-termasuk CasaOS dan data aplikasi. Peringatan itu tampil di UI sebelum
-sesi dibuka; sesi tidak terbuka otomatis, harus klik **Buka Terminal**.
+**A USB disk does not appear.** Encrypted (LUKS) disks and partitions
+without a filesystem are not automounted. Check `lsblk -f` to confirm
+the disk and filesystem are detected, and that the filesystem is one of
+the supported types listed under Features.
 
-Implementasi ringan tanpa dependensi tambahan: PTY Python stdlib
-(`pty.fork`, jadi Ctrl+C dan job control berperilaku seperti SSH) +
-WebSocket yang diimplementasikan manual, emulator terminal bawaan di
-browser (warna ANSI 16/256/truecolor, scrollback 500 baris, layar
-alternatif untuk TUI umum seperti vim/htop; TUI sangat kompleks mungkin
-tidak sempurna). Keamanan sesi:
+**Forgot the admin password.** There is no email reset. Another admin
+can reset it under Users. Otherwise restore from a backup, or start
+over with `sudo ./uninstall.sh --purge` and a fresh install — this
+deletes accounts and settings, but not your Docker apps or their data.
 
-- hanya admin yang sudah login, plus tiket sekali pakai berumur 60 detik
-  untuk membuka WebSocket dan pemeriksaan Origin;
-- maksimal 2 sesi terminal bersamaan;
-- tertutup otomatis setelah idle 10 menit atau 2 jam (mana yang dulu);
-- log server hanya mencatat sesi dibuka/ditutup (user, IP, durasi,
-  alasan) — isi perintah dan password tidak pernah dicatat;
-- menutup sesi/tab mematikan proses shell-nya dengan bersih.
+## Limitations
 
-Lewat HTTP LAN biasa isi terminal tidak terenkripsi di jaringan lokal.
-Untuk akses dari luar rumah gunakan HTTPS lokal di bawah atau Cloudflare
-Tunnel + Access — jangan pernah mengekspos terminal root ke internet
-tanpa Access.
+- Developed and tested mainly on one Armbian STB (Amlogic S905X,
+  ~1.9 GB RAM). Other boards and distros are untested.
+- Cross-node app move and file copy are verified with a loopback agent,
+  **not yet between two physical STBs**.
+- App updates require public registries; private registries are not
+  supported yet.
+- Pre-existing (legacy) apps can be managed (start/stop/logs/uninstall), but
+  their port and data folder cannot be edited, and they cannot be moved
+  between nodes from ABAYOS.
+- No automatic failover when a node dies — by design; the admin decides.
+- Full PWA installation needs trusted HTTPS or a tunnel. Self-signed
+  HTTPS warns in the browser and may only create a home-screen shortcut.
+- The app catalog is downloaded at runtime, so the App Store needs
+  internet access on first use.
 
-## HTTPS lokal, Cloudflare Tunnel & PWA (v0.5.0)
+## Contributing
 
-Pengaturan → **HTTPS & Akses Jarak Jauh** (khusus admin): aktifkan HTTPS
-lokal di port terpisah (bawaan 8443) dengan sertifikat self-signed yang
-dibuat di server (butuh `openssl`, tersedia di Armbian; SAN berisi
-hostname, `abayos.local`, localhost, dan IP lokal; berlaku 825 hari).
-Kunci privat disimpan `0600` di folder data ABAYOS
-(`https-key.pem`/`https-cert.pem`) dan **tidak pernah ikut backup**.
-HTTP LAN tetap jalan apa adanya dan tidak pernah dialihkan
-paksa (redirect) ke HTTPS; mematikan HTTPS tidak mengganggu HTTP.
-Pengaturan HTTPS bertahan setelah restart service. Login lewat HTTPS
-memakai cookie `Secure`, jadi sesi HTTP dan HTTPS terpisah (mungkin
-diminta login lagi saat berpindah alamat — itu normal).
+Issues and pull requests are welcome. ABAYOS is intentionally a single
+Python file plus static assets with no build step — please keep it that
+way, keep the dependency list at PyYAML, and test on the smallest
+hardware you have. Bug reports are most useful with your board, Armbian
+version, ABAYOS version (Settings → System Info), and the relevant
+`journalctl -u abayos` output with secrets removed.
 
-Jujur soal sertifikat self-signed: browser tidak mempercayainya secara
-bawaan, jadi saat pertama membuka `https://<IP-STB>:8443` muncul
-peringatan "tidak aman / sertifikat tidak valid". Itu wajar untuk
-sertifikat buatan sendiri; klik **Lanjutan (Advanced) → Lanjutkan
-(Proceed)** hanya bila alamatnya benar servermu dan sidik jari SHA-256
-yang ditampilkan browser cocok dengan yang tampil di Pengaturan
-ABAYOS. Setelah itu enkripsi bekerja normal. Membuat ulang sertifikat
-dari UI mengganti sidik jari dan memicu peringatan itu lagi.
+## License
 
-### Akses dari luar: Cloudflare Tunnel (disarankan)
-
-ABAYOS tidak mengubah tunnel Cloudflare yang sudah jalan; langkah ini
-dilakukan sendiri di dashboard Cloudflare (panduan yang sama tampil di
-Pengaturan):
-
-1. Dashboard Cloudflare → **Zero Trust → Networks → Tunnels**, pilih
-   tunnel yang sudah jalan di server ini.
-2. Tab **Public Hostname → Add a public hostname**: isi subdomain
-   (mis. `abayos`) dan pilih domainmu.
-3. Service: **Type = HTTP**, **URL = `<IP-LAN-server>`** (tambah `:PORT` bila ABAYOS bukan
-   port 80, mis. `192.168.1.10:8899`). Simpan.
-4. Lindungi dengan **Cloudflare Access**: Zero Trust → **Access →
-   Applications → Add an application → Self-hosted**, isi hostname yang
-   sama, buat policy **Allow** hanya untuk email kamu. Jangan lewati
-   langkah ini: tanpa Access, siapa pun yang tahu alamatnya bisa
-   mencoba login ABAYOS, dan terminal admin adalah root penuh.
-5. Buka alamat barunya dari mana pun, login Access dulu, lalu login
-   ABAYOS seperti biasa.
-
-Hasilnya alamat HTTPS bersertifikat valid (tanpa peringatan browser),
-dan terminal berjalan lewat WSS terenkripsi.
-
-### Pasang sebagai aplikasi (PWA)
-
-ABAYOS membawa manifest + ikon + service worker ringan yang hanya
-meng-cache shell statis (HTML/JS/CSS/ikon); API dan data sensitif tidak
-pernah di-cache. Syarat browser untuk memasang PWA adalah alamat
-**HTTPS**: lewat Cloudflare Tunnel paling mulus (Chrome Android: menu
-⋮ → **Pasang aplikasi**; Safari iPhone: **Bagikan → Tambahkan ke Layar
-Utama**; tombol **Pasang ABAYOS** juga muncul di Pengaturan bila browser
-menawarkannya). Lewat HTTP LAN biasa opsi pasang tidak akan muncul, dan
-HTTPS lokal self-signed kadang hanya menjadi pintasan layar utama
-karena sertifikatnya tidak tepercaya — itu batasan browser, bukan
-ABAYOS.
-
-## Pindah aplikasi antar node & saran penempatan (v0.6.0+)
-
-Menu titik tiga di kartu aplikasi → **Pindah ke Node Lain** (khusus admin).
-ABAYOS memeriksa dulu kelayakannya dan menampilkan ukuran definisi+data,
-node asal, dan pilihan node tujuan. Node tujuan yang **disarankan**
-ditandai berdasarkan RAM bebas (available) terbesar, lengkap dengan
-alasan singkatnya (mis. "RAM bebas paling besar: 1,2 GB dari 1,9 GB,
-63% bebas"); saran yang sama tampil saat install dari App Store dan
-install custom, dan penempatan otomatis memakai node yang sama.
-
-Urutan pindah yang aman:
-
-1. Node tujuan dicek dulu (folder/container bentrok, ruang disk).
-2. Aplikasi dihentikan di node asal agar datanya konsisten.
-3. Definisi compose + folder data dikirim sebagai stream tar lewat
-   controller (staging sementara di folder data ABAYOS controller,
-   dibersihkan setelah selesai) dan dicek SHA-256 di tiap tahap.
-4. Di tujuan aplikasi dipasang, port yang bentrok digeser otomatis ke
-   port bebas (dilaporkan; alamat berubah, rute Cloudflare Tunnel
-   disesuaikan sendiri), lalu diverifikasi jalan termasuk healthcheck
-   bila ada. Komponen yang sengaja berhenti tetap berhenti.
-5. Baru setelah terverifikasi, aplikasi dihapus dari node asal — bila
-   opsi itu dicentang (bawaan). Bila tidak dicentang, asal disimpan
-   berhenti sebagai salinan; jangan jalankan keduanya bersamaan.
-6. Bila pemasangan di tujuan gagal, folder/container baru di tujuan
-   dibersihkan dan aplikasi asal dinyalakan lagi seperti semula
-   (rollback). Bila tujuan sudah jalan tetapi penghapusan asal gagal,
-   aplikasi tetap jalan di tujuan dan ABAYOS melaporkan agar asal
-   dihapus manual lewat Uninstall.
-
-Hanya aplikasi **managed/custom ABAYOS** yang definisi dan folder
-datanya teridentifikasi aman yang bisa dipindah. Aplikasi CasaOS dan
-legacy/manual ditolak dengan penjelasan (definisinya tidak dikelola
-ABAYOS), begitu juga aplikasi dengan named/anonim volume Docker,
-mount folder eksternal di luar folder aplikasi/data (mis. library di
-HDD), folder data di luar `/DATA`, symlink menunjuk keluar folder,
-atau fitur compose berbahaya (`privileged`, `devices`, network host,
-`build:`, dll.). Batas satu operasi pindah: 8 GB / 50.000 file, dan
-controller butuh ruang staging sementara sebesar data yang dipindah.
-
-**Batasan jujur:** STB kedua belum ada saat fitur ini dibuat. Jalur
-pindah diuji dengan agent loopback di mesin yang sama (folder aplikasi
-tujuan dibedakan), **belum teruji fisik antar dua STB**. Agent di node
-tujuan harus menjalankan ABAYOS versi yang sama (versi yang sama) — agent versi
-lama ditolak dengan pesan jelas. Image aplikasi diunduh ulang di node
-tujuan oleh Docker Compose, jadi node tujuan butuh akses registry.
-
-## File manager antar node (v0.6.0+)
-
-Menu **File** (khusus admin) kini dua panel dalam satu layar: panel
-**Sumber** dan panel **Tujuan**, masing-masing memilih node dan
-menjelajah folder (`/DATA` dan `/media` saja, seperti sebelumnya).
-Ketuk nama file/folder di panel sumber untuk memilihnya, buka folder
-tujuan di panel kanan, pilih kebijakan konflik, lalu **Salin ke
-Tujuan**. Progres (fase, persen, byte terkirim) tampil selama salinan
-berjalan, dan hasil akhir diringkas: berapa item disalin, dilewati,
-ditimpa, atau disimpan dengan nama baru.
-
-Kebijakan bila nama sudah ada di tujuan, dipilih sebelum menyalin:
-
-- **Batalkan** — bila ada satu saja file yang bentrok, tidak ada yang
-  diubah di tujuan dan daftar konfliknya ditampilkan.
-- **Lewati** — file yang sudah ada dibiarkan, sisanya disalin.
-- **Timpa** — file yang sudah ada diganti isi dari sumber.
-- **Nama baru** — seluruh item disimpan sebagai salinan terpisah
-  (mis. `folder (1)`), tanpa menyentuh yang sudah ada.
-
-Batalkan/lewati/timpa berlaku per file di dalam folder. Sumber tidak
-pernah dihapus. Salinan mengalir sebagai stream tar lewat controller
-(staging sementara, dicek SHA-256), jadi RAM tetap ringan; batasnya
-8 GB / 50.000 file per salinan dan controller butuh ruang staging
-sebesar data yang disalin (salinan dalam node utama yang sama tidak
-memakai staging). Symlink yang menunjuk keluar folder sumber dilewati
-dan dilaporkan; file khusus (socket/fifo/device) juga dilewati.
-Unduh langsung ke browser hanya dari node utama; dari node lain
-gunakan salin antar node. Folder baru bisa dibuat di panel tujuan.
-Sama seperti pindah aplikasi, fitur ini diuji loopback dan belum
-teruji fisik antar dua STB; agent node lain harus versi 0.6.0.
-
-Sejak v0.6.0+ agent mengecek perintah tiap 2 detik (sebelumnya tiap
-~10 detik) agar file manager dan pindah antar node tidak menunggu
-lama; heartbeat metrics tetap 2 detik dan daftar aplikasi ~10 detik.
-
-## Lisensi
-
-MIT — lihat [LICENSE](LICENSE). Katalog aplikasi berasal dari proyek
-CasaOS AppStore (IceWhaleTech) dan diunduh saat runtime; ABAYOS bukan
-produk IceWhale/CasaOS.
+MIT — see [LICENSE](LICENSE).
