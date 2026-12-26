@@ -1,0 +1,10 @@
+[Unit]
+Description=ABAYOS automount USB storage %i
+BindsTo=dev-%i.device
+After=dev-%i.device
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/lib/abayos/abayos-automount add %i
+ExecStop=/usr/local/lib/abayos/abayos-automount remove %i

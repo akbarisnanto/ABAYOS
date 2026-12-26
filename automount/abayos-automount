@@ -1,0 +1,188 @@
+#!/bin/sh
+# ABAYOS USB automount helper.
+#
+# Dipanggil udev/systemd saat penyimpanan USB dicolok:
+#   abayos-automount add <device>     mount ke /media/abayos/<label-atau-uuid>
+#   abayos-automount remove <device>  bersihkan mount yang sudah dicabut
+#   abayos-automount scan             mount semua USB storage yang belum ter-mount
+#
+# Disk yang sudah ter-mount di mana pun (mis. HDD di fstab) selalu dilewati,
+# jadi tidak pernah ada mount ganda. Filesystem yang didukung:
+# NTFS, exFAT, FAT32/vfat, ext2/3/4, XFS, Btrfs, F2FS.
+#
+# Variabel lingkungan (untuk pengujian):
+#   ABAYOS_AUTOMOUNT_ROOT   folder induk mount (bawaan /media/abayos)
+#   ABAYOS_AUTOMOUNT_STATE  folder state (bawaan /run/abayos-automount)
+#   ABAYOS_AUTOMOUNT_FORCE  1 = lewati cek bus USB (uji loop device)
+set -u
+
+ROOT="${ABAYOS_AUTOMOUNT_ROOT:-/media/abayos}"
+STATE="${ABAYOS_AUTOMOUNT_STATE:-/run/abayos-automount}"
+MOUNTS_FILE="${ABAYOS_AUTOMOUNT_MOUNTS:-/proc/mounts}"
+
+log() { printf 'abayos-automount: %s\n' "$*"; }
+
+# mountpoint_of <device-path> -> cetak mountpoint bila sudah ter-mount
+mountpoint_of() {
+  awk -v dev="$1" '$1 == dev {print $2; exit}' "$MOUNTS_FILE" 2>/dev/null
+}
+
+# is_mountpoint <path> -> sukses bila path adalah mountpoint aktif
+is_mountpoint() {
+  awk -v t="$1" '$2 == t {found=1} END {exit !found}' "$MOUNTS_FILE" 2>/dev/null
+}
+
+is_usb() {
+  [ "${ABAYOS_AUTOMOUNT_FORCE:-0}" = "1" ] && return 0
+  udevadm info --query=property --name="$1" 2>/dev/null | grep -qx 'ID_BUS=usb'
+}
+
+sanitize() {
+  # Label filesystem -> nama folder aman: huruf/angka/titik/strip/underscore.
+  printf '%s' "$1" | tr ' ' '-' | tr -cd 'A-Za-z0-9._-' | sed 's/^\.*//;s/-*$//' | cut -c1-48
+}
+
+fs_field() { # fs_field <device> <TAG>
+  blkid -o value -s "$2" "$1" 2>/dev/null | head -n 1
+}
+
+mount_options() { # mount_options <fstype>
+  case "$1" in
+    ntfs)  echo "nosuid,nodev,noatime,uid=0,gid=0,umask=000,allow_other,default_permissions" ;;
+    exfat|vfat) echo "nosuid,nodev,noatime,uid=0,gid=0,umask=000" ;;
+    *)     echo "nosuid,nodev,noatime" ;;
+  esac
+}
+
+supported_fs() {
+  case "$1" in
+    ntfs|exfat|vfat|ext2|ext3|ext4|xfs|btrfs|f2fs) return 0 ;;
+    *) return 1 ;;
+  esac
+}
+
+# Lepas kunci device yang sedang dipegang (variabel global $lock).
+release_lock() {
+  if [ -n "${lock:-}" ]; then
+    rmdir "$lock" 2>/dev/null
+    lock=""
+  fi
+  trap - INT TERM
+}
+
+add_device() {
+  dev_name=$(basename "$1")
+  dev="/dev/$dev_name"
+  [ -b "$dev" ] || { log "$dev bukan block device, dilewati"; return 0; }
+  is_usb "$dev" || { log "$dev bukan USB, dilewati"; return 0; }
+
+  existing=$(mountpoint_of "$dev")
+  if [ -n "$existing" ]; then
+    log "$dev sudah ter-mount di $existing, dilewati (tidak mount ganda)"
+    return 0
+  fi
+
+  fstype=$(fs_field "$dev" TYPE)
+  if [ -z "$fstype" ]; then
+    log "$dev tidak punya filesystem terbaca, dilewati"
+    return 0
+  fi
+  if ! supported_fs "$fstype"; then
+    log "$dev filesystem $fstype tidak didukung automount, dilewati"
+    return 0
+  fi
+
+  label=$(sanitize "$(fs_field "$dev" LABEL)")
+  uuid=$(fs_field "$dev" UUID)
+  name="$label"
+  [ -n "$name" ] || name=$(sanitize "$uuid")
+  [ -n "$name" ] || name="$dev_name"
+
+  mkdir -p "$ROOT" "$STATE"
+  # Kunci per device agar event udev ganda tidak balapan. Kunci WAJIB
+  # dibersihkan eksplisit di setiap jalur keluar add_device: trap EXIT
+  # saja bocor saat scan memproses banyak device berurutan (trap hanya
+  # jalan saat script keluar dan hanya menghapus lock terakhir, C1).
+  lock="$STATE/.lock-$dev_name"
+  if ! mkdir "$lock" 2>/dev/null; then
+    log "$dev sedang diproses, dilewati"
+    return 0
+  fi
+  trap 'rmdir "$lock" 2>/dev/null; exit 130' INT TERM
+
+  # Cek ulang setelah dapat kunci.
+  existing=$(mountpoint_of "$dev")
+  if [ -n "$existing" ]; then
+    log "$dev sudah ter-mount di $existing, dilewati"
+    release_lock
+    return 0
+  fi
+
+  target="$ROOT/$name"
+  n=2
+  while [ -e "$target" ] && { is_mountpoint "$target" || \
+        [ -n "$(ls -A "$target" 2>/dev/null)" ]; }; do
+    target="$ROOT/$name-$n"
+    n=$((n + 1))
+  done
+  mkdir -p "$target"
+
+  opts=$(mount_options "$fstype")
+  if [ "$fstype" = "ntfs" ]; then
+    mount -t ntfs-3g -o "$opts" "$dev" "$target" 2>/dev/null || \
+      mount -o "$opts" "$dev" "$target"
+  elif [ "$fstype" = "exfat" ]; then
+    mount -t exfat -o "$opts" "$dev" "$target" 2>/dev/null || \
+      mount.exfat-fuse -o "$opts" "$dev" "$target"
+  else
+    mount -t "$fstype" -o "$opts" "$dev" "$target"
+  fi
+  rc=$?
+  if [ $rc -ne 0 ]; then
+    log "gagal mount $dev ($fstype) ke $target"
+    rmdir "$target" 2>/dev/null
+    release_lock
+    return $rc
+  fi
+  printf '%s\n' "$target" > "$STATE/$dev_name"
+  log "$dev ($fstype) ter-mount di $target"
+  release_lock
+  return 0
+}
+
+remove_device() {
+  dev_name=$(basename "$1")
+  state_file="$STATE/$dev_name"
+  [ -f "$state_file" ] || return 0
+  target=$(cat "$state_file" 2>/dev/null)
+  rm -f "$state_file"
+  [ -n "$target" ] || return 0
+  case "$target" in
+    "$ROOT"/*) ;;
+    *) log "state $target di luar $ROOT, tidak disentuh"; return 0 ;;
+  esac
+  if [ -n "$(awk -v t="$target" '$2 == t {print $2; exit}' "$MOUNTS_FILE" 2>/dev/null)" ]; then
+    # Device sudah dicabut: lazy unmount agar mountpoint bersih.
+    umount -l "$target" 2>/dev/null || true
+  fi
+  rmdir "$target" 2>/dev/null || true
+  log "$target dibersihkan setelah device dicabut"
+  return 0
+}
+
+scan_devices() {
+  for dev in /dev/sd[a-z] /dev/sd[a-z][0-9]* /dev/sd[a-z][a-z] /dev/sd[a-z][a-z][0-9]*; do
+    [ -b "$dev" ] || continue
+    add_device "$dev" || true
+  done
+  return 0
+}
+
+case "${1:-}" in
+  add)    [ -n "${2:-}" ] || { log "pemakaian: $0 add <device>"; exit 2; }
+          add_device "$2" ;;
+  remove) [ -n "${2:-}" ] || { log "pemakaian: $0 remove <device>"; exit 2; }
+          remove_device "$2" ;;
+  scan)   scan_devices ;;
+  *) echo "pemakaian: $0 add|remove <device> | scan" >&2; exit 2 ;;
+esac

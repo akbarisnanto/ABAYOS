@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="id"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ABAYOS</title>
+<meta name="description" content="ABAYOS — cluster manager ringan untuk STB Armbian">
+<meta name="theme-color" content="#14532d">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/static/icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="/static/icon-192.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="ABAYOS">
+<link rel="preload" href="/static/montserrat-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/static/style.css"></head>
+<body>
+<div id="auth" class="auth hidden">
+  <div class="auth-card">
+    <div class="logo">ABAY<span>OS</span></div>
+    <p id="auth-sub"></p>
+    <label class="sr-only" for="auth-user" data-i18n="username"></label>
+    <input id="auth-user" autocomplete="username" placeholder="Nama pengguna">
+    <label class="sr-only" for="auth-pass" data-i18n="password"></label>
+    <input id="auth-pass" type="password" autocomplete="current-password" placeholder="Kata sandi">
+    <button id="auth-btn" class="primary"></button>
+    <button id="auth-retry" class="ghost hidden"></button>
+    <p id="auth-err" class="err" role="alert" aria-live="assertive"></p>
+    <button id="lang-btn-auth" class="ghost">English</button>
+  </div>
+</div>
+<div id="app" class="hidden">
+  <header>
+    <button id="sidebar-toggle" class="ghost" aria-controls="sidebar" aria-expanded="true" title="Sembunyikan navigasi"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
+    <div class="logo small">ABAY<span>OS</span></div>
+    <div id="clock"></div>
+    <div class="spacer"></div>
+    <span id="who"></span>
+    <button id="logout" class="ghost"></button>
+  </header>
+  <div class="layout">
+  <nav id="sidebar" aria-label="ABAYOS">
+    <button data-view="home" class="active"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.8V21h14V9.8"/><path d="M9.5 21v-6h5v6"/></svg><span data-i18n="home"></span></button>
+    <button data-view="files" id="nav-files"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg><span data-i18n="files"></span></button>
+    <button data-view="users" id="nav-users"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.2 3.4-5 6.5-5s5.7 1.8 6.5 5"/><path d="M15.8 4.9a3.5 3.5 0 0 1 0 6.2"/><path d="M17.6 15.2c2 .6 3.4 2.3 3.9 4.8"/></svg><span data-i18n="users"></span></button>
+    <button data-view="nodes" id="nav-nodes"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.5h.01M7 16.5h.01"/></svg><span data-i18n="nodes"></span></button>
+    <button data-view="terminal" id="nav-terminal" class="hidden"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m7 9 3 3-3 3"/><path d="M12.5 15H17"/></svg><span data-i18n="terminal"></span></button>
+    <button data-view="settings" id="nav-settings"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h9.8M17.2 6H21M3 12h2.8M10.2 12H21M3 18h10.8M18.2 18H21"/><circle cx="15" cy="6" r="2.2"/><circle cx="8" cy="12" r="2.2"/><circle cx="16" cy="18" r="2.2"/></svg><span data-i18n="settings"></span></button>
+  </nav>
+  <main>
+    <section id="view-home" class="view">
+      <p id="home-alert" class="home-alert hidden" role="alert" aria-live="polite"></p>
+      <div class="home-section" id="section-nodes">
+        <div class="section-head"><h2 data-i18n="nodes"></h2>
+          <button class="section-toggle" data-section="nodes" aria-controls="section-nodes-body" aria-expanded="true"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+        </div>
+        <div class="section-body" id="section-nodes-body"><div class="section-body-inner">
+          <div id="nodes" class="node-grid"></div>
+        </div></div>
+      </div>
+      <div class="home-section" id="section-apps">
+        <div class="section-head"><h2 data-i18n="installed"></h2>
+          <button class="section-toggle" data-section="apps" aria-controls="section-apps-body" aria-expanded="true"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+          <div class="spacer"></div>
+          <input id="home-search" class="search home-search" type="search" aria-label="Cari aplikasi">
+          <button id="check-all-updates" class="ghost hidden"></button>
+        </div>
+        <div class="section-body" id="section-apps-body"><div class="section-body-inner">
+          <p class="drag-hint" data-i18n="drag_hint"></p><div id="apps" class="app-grid"></div>
+        </div></div>
+      </div>
+    </section>
+    <section id="view-store" class="view hidden">
+      <div class="row"><h2 data-i18n="store"></h2><div class="spacer"></div>
+      <input id="store-search" class="search" type="search" aria-label="Cari aplikasi"><button id="custom-install-btn" class="ghost hidden"></button><button id="catalog-refresh" class="ghost"></button></div>
+      <p id="catalog-info" class="muted" aria-live="polite"></p>
+      <div id="store-categories" class="category-chips"></div>
+      <div id="store" class="app-grid"></div>
+    </section>
+    <section id="view-files" class="view hidden">
+      <h2 data-i18n="files_copy_title"></h2>
+      <p class="muted" data-i18n="file_limit_hint"></p>
+      <div class="file-panels">
+        <div class="file-panel">
+          <h3 data-i18n="file_source"></h3>
+          <label for="file-src-node" data-i18n="nodes"></label>
+          <select id="file-src-node" style="width:100%"></select>
+          <div class="row file-toolbar">
+            <button id="file-src-up" class="ghost" title="Naik" aria-label="Naik"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg></button>
+            <button class="ghost file-root" data-side="src" data-root="/DATA">/DATA</button>
+            <button class="ghost file-root" data-side="src" data-root="/media">/media</button>
+            <span id="file-src-path" class="muted file-path"></span>
+          </div>
+          <div id="file-src-list" class="list file-list"></div>
+          <p id="file-selected" class="muted" aria-live="polite"></p>
+        </div>
+        <div class="file-panel">
+          <h3 data-i18n="file_dest"></h3>
+          <label for="file-dst-node" data-i18n="nodes"></label>
+          <select id="file-dst-node" style="width:100%"></select>
+          <div class="row file-toolbar">
+            <button id="file-dst-up" class="ghost" title="Naik" aria-label="Naik"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg></button>
+            <button class="ghost file-root" data-side="dst" data-root="/DATA">/DATA</button>
+            <button class="ghost file-root" data-side="dst" data-root="/media">/media</button>
+            <span id="file-dst-path" class="muted file-path"></span>
+          </div>
+          <div id="file-dst-list" class="list file-list"></div>
+          <div class="row" style="margin-top:10px">
+            <button id="file-mkdir" class="ghost"></button>
+          </div>
+        </div>
+      </div>
+      <div class="file-copy-box">
+        <label for="file-policy" data-i18n="file_policy"></label>
+        <select id="file-policy" style="width:100%">
+          <option value="fail" data-i18n="policy_fail"></option>
+          <option value="skip" data-i18n="policy_skip"></option>
+          <option value="overwrite" data-i18n="policy_overwrite"></option>
+          <option value="rename" data-i18n="policy_rename"></option>
+        </select>
+        <p class="muted" data-i18n="file_policy_hint"></p>
+        <div class="row">
+          <button id="file-copy" class="primary"></button>
+        </div>
+        <div id="file-progress"></div>
+        <p id="file-status" class="muted" aria-live="polite"></p>
+        <div id="file-result"></div>
+      </div>
+    </section>
+    <section id="view-users" class="view hidden">
+      <h2 data-i18n="users"></h2><div id="user-list" class="list"></div>
+      <h3 data-i18n="add_user"></h3>
+      <div class="form">
+        <label for="new-user" data-i18n="username"></label>
+        <input id="new-user" autocomplete="off" placeholder="Nama pengguna">
+        <label for="new-pass" data-i18n="password"></label>
+        <input id="new-pass" type="password" autocomplete="new-password" placeholder="Kata sandi">
+        <label for="new-role" data-i18n="role"></label>
+        <select id="new-role"><option value="user">Pengguna</option><option value="admin">Admin</option></select>
+        <div id="new-perms"></div>
+        <button id="add-user" class="primary"></button>
+      </div>
+    </section>
+    <section id="view-nodes" class="view hidden">
+      <h2 data-i18n="add_node"></h2>
+      <p class="muted" data-i18n="add_node_hint"></p>
+      <button id="invite-btn" class="primary"></button>
+      <div id="invite-box"></div>
+      <h3 data-i18n="pending"></h3><div id="pending-list" class="list"></div>
+      <h3 data-i18n="nodes"></h3><div id="node-manage" class="list"></div>
+    </section>
+    <section id="view-terminal" class="view hidden">
+      <h2 data-i18n="terminal"></h2>
+      <div id="terminal-body"></div>
+    </section>
+    <section id="view-settings" class="view hidden">
+      <h2 data-i18n="settings"></h2>
+      <div id="settings-body"></div>
+    </section>
+  </main>
+  </div>
+</div>
+<div id="modal" class="modal hidden"><div class="modal-card" id="modal-card" role="dialog" aria-modal="true" tabindex="-1"></div></div>
+<div id="toast" role="status" aria-live="polite"></div>
+<script src="/static/app.js"></script>
+</body></html>

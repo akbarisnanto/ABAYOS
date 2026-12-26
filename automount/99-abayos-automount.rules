@@ -1,0 +1,6 @@
+# ABAYOS: automount penyimpanan USB (flashdisk/HDD/SSD) untuk pemula.
+# Hanya block device bus USB yang berisi filesystem; disk yang sudah
+# ter-mount (mis. lewat fstab) dilewati helper, tidak pernah mount ganda.
+ACTION=="add|change", SUBSYSTEM=="block", ENV{ID_BUS}=="usb", \
+  ENV{ID_FS_USAGE}=="filesystem", TAG+="systemd", \
+  ENV{SYSTEMD_WANTS}+="abayos-automount@%k.service"

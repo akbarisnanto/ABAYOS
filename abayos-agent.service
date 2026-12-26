@@ -1,0 +1,16 @@
+[Unit]
+Description=ABAYOS agent (node)
+After=network-online.target docker.service
+Wants=network-online.target
+
+[Service]
+# Ganti <IP-node-utama> dengan IP controller. Tambahkan :PORT bila
+# controller tidak di port 80, mis. http://192.168.1.10:8899
+ExecStart=/usr/bin/python3 /opt/abayos/abayos.py --agent --controller http://<IP-node-utama>
+WorkingDirectory=/opt/abayos
+Environment=ABAYOS_DATA=/opt/abayos/data
+Restart=on-failure
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,12 @@
+# Data runtime ABAYOS — jangan pernah masuk repo
+data/
+*.bak
+*.bak-*
+__pycache__/
+*.pyc
+state.json
+catalog.json
+https-cert.pem
+https-key.pem
+wallpapers/
+.env
