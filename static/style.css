@@ -420,3 +420,50 @@ main{padding:16px 20px 40px}
   .node-panel{padding:14px 11px}
   .disk-pct{font-size:1em}
 }
+
+/* Jaringan: ringkasan LAN/Wi-Fi + daftar Wi-Fi, detail dilipat */
+.net-wrap{max-width:560px;display:flex;flex-direction:column;gap:12px}
+.net-summary{background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.2);border-radius:14px;padding:6px 14px}
+.net-line{display:flex;align-items:center;gap:10px;padding:9px 0}
+.net-line+.net-line{border-top:1px solid rgba(255,255,255,.14)}
+.net-dot{width:10px;height:10px;border-radius:50%;flex:none;background:#8a8f98}
+.net-dot.on{background:#35c759;box-shadow:0 0 0 3px rgba(53,199,89,.22)}
+.net-line-main{flex:1;min-width:0;display:flex;flex-direction:column}
+.net-line-main b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.net-line-main .muted{font-size:.88em}
+.net-card{background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.2);border-radius:14px;padding:14px}
+.net-card-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px}
+.net-card-head h3{margin:0;font-size:1.02em}
+.net-card-head button{display:inline-flex;align-items:center;gap:6px}
+.net-list{display:flex;flex-direction:column}
+.net-item{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:none;border:none;border-top:1px solid rgba(255,255,255,.12);color:inherit;font:inherit;padding:12px 4px;cursor:pointer;border-radius:8px}
+.net-item:first-child{border-top:none}
+.net-item:hover:not(:disabled){background:rgba(255,255,255,.1)}
+.net-item.selected{background:rgba(255,255,255,.14)}
+.net-item:disabled{opacity:.55;cursor:default}
+.net-item-main{flex:1;min-width:0;display:flex;flex-direction:column}
+.net-item-main b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.net-item-main .muted{font-size:.86em}
+.net-signal{flex:none}
+.net-connect-form{display:flex;flex-direction:column;gap:8px;padding:4px 4px 14px 40px}
+.net-connect-form label{font-size:.9em;opacity:.85}
+.net-connect-form input{width:100%;box-sizing:border-box}
+.net-connect-form .primary{align-self:flex-start;padding:10px 22px}
+.net-hint{font-size:.84em;margin:0}
+.net-msg{margin:0;opacity:.85}
+.net-more{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.16);border-radius:14px;padding:10px 14px}
+.net-more summary{cursor:pointer;font-weight:600;padding:4px 0}
+.net-rows{display:flex;flex-direction:column;gap:6px;font-size:.92em;margin-top:8px}
+.net-rows .row{justify-content:space-between;gap:16px}
+.net-rows .k{opacity:.75}
+.net-more-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+@media(max-width:480px){.net-connect-form{padding-left:4px}.net-connect-form .primary{width:100%}}
+.net-tabs{display:flex;gap:6px;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.16);border-radius:12px;padding:4px}
+.net-tab{flex:1;background:none;border:none;color:inherit;font:inherit;font-weight:600;padding:9px;border-radius:9px;cursor:pointer;opacity:.75}
+.net-tab.active{background:rgba(255,255,255,.22);opacity:1}
+.net-detail-head{display:flex;align-items:center;gap:10px}
+.net-detail-head b{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.net-back{display:inline-flex;align-items:center;gap:4px;flex:none}
+.net-ap-form{padding-left:4px;margin-top:10px}
+.net-ap-form select{width:100%;box-sizing:border-box}
+.net-ap-form .ghost{align-self:flex-start;padding:10px 22px}

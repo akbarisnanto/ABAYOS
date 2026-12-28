@@ -19,7 +19,7 @@ STATE_FILE = os.path.join(DATA_DIR, "state.json")
 CATALOG_FILE = os.path.join(DATA_DIR, "catalog.json")
 APPS_DIR = os.environ.get("ABAYOS_APPS", "/DATA/AppData/abayos")
 CATALOG_URL = "https://cdn.jsdelivr.net/gh/IceWhaleTech/CasaOS-AppStore@gh-pages/index.json"
-VERSION = "0.8.2"
+VERSION = "0.8.6"
 PERMISSIONS = ["view_dashboard", "manage_apps", "install_apps", "view_logs"]
 # Zona waktu hanya untuk tampilan ABAYOS (jam header); zona waktu sistem
 # server tidak pernah diubah dari UI.
@@ -38,6 +38,11 @@ WALLPAPER_TYPES = {".jpg": "image/jpeg", ".png": "image/png",
                    ".gif": "image/gif", ".webp": "image/webp"}
 LOCK = threading.RLock()
 JOBS = {}
+# Payload perintah sensitif (password Wi-Fi node remote) hanya hidup
+# di memori controller, tidak pernah ditulis ke state.json. Agent
+# menerimanya sekali saat mengambil perintah; bila controller
+# restart sebelum diambil, perintah gagal dan harus diulang.
+SENSITIVE_PAYLOADS = {}
 
 class ApiError(RuntimeError):
     """Error yang aman ditampilkan ke user dengan status HTTP tertentu."""
@@ -1267,6 +1272,530 @@ def run(cmd, timeout=30, cwd=None):
         return p.returncode, (p.stdout or "") + (p.stderr or "")
     except Exception as e:
         return 1, str(e)
+
+
+# ---------- jaringan (LAN/Wi-Fi via NetworkManager) ----------
+# Khusus controller lokal; eth0 tidak pernah diubah dari sini, hanya
+# dibaca statusnya. Password Wi-Fi diteruskan ke nmcli dan tidak
+# disimpan di state/log ABAYOS.
+NET_LOCK = threading.Lock()
+
+def _nmcli(args, timeout=30):
+    return run(["nmcli"] + args, timeout=timeout)
+
+def _nm_split(line):
+    """Pecah output nmcli -t (field dipisah ':', ':' literal di-escape)."""
+    out, cur, i = [], "", 0
+    while i < len(line):
+        c = line[i]
+        if c == "\\" and i + 1 < len(line):
+            cur += line[i + 1]; i += 2
+        elif c == ":":
+            out.append(cur); cur = ""; i += 1
+        else:
+            cur += c; i += 1
+    out.append(cur)
+    return out
+
+def _net_devices():
+    rc, out = _nmcli(["-t", "-f", "DEVICE,TYPE,STATE,CONNECTION", "device"])
+    devs = []
+    if rc != 0:
+        return devs
+    for line in out.splitlines():
+        f = _nm_split(line)
+        if len(f) >= 4 and f[1] in ("ethernet", "wifi"):
+            devs.append({"device": f[0], "type": f[1], "state": f[2],
+                         "connection": f[3]})
+    return devs
+
+def _net_device_info(dev):
+    info = {"device": dev["device"], "type": dev["type"],
+            "connected": dev["state"].startswith("connected"),
+            "connection": dev["connection"] or None,
+            "ip": None, "gateway": None}
+    rc, out = _nmcli(["-t", "-f", "IP4.ADDRESS,IP4.GATEWAY",
+                      "device", "show", dev["device"]])
+    if rc == 0:
+        for line in out.splitlines():
+            if line.startswith("IP4.ADDRESS") and ":" in line and not info["ip"]:
+                info["ip"] = line.split(":", 1)[1].strip() or None
+            elif line.startswith("IP4.GATEWAY:"):
+                info["gateway"] = line.split(":", 1)[1].strip() or None
+    return info
+
+def _wifi_link(device):
+    """SSID/sinyal/channel dari iw; kosong bila tidak terhubung."""
+    link = {"ssid": None, "signal_dbm": None, "channel": None,
+            "freq_mhz": None, "bitrate": None}
+    rc, out = run(["iw", "dev", device, "link"], timeout=10)
+    if rc != 0:
+        return link
+    for line in out.splitlines():
+        line = line.strip()
+        if line.startswith("SSID:"):
+            link["ssid"] = line[5:].strip() or None
+        elif line.startswith("signal:"):
+            m = re.search(r"(-\d+)", line)
+            if m: link["signal_dbm"] = int(m.group(1))
+        elif line.startswith("freq:"):
+            m = re.search(r"(\d+)", line)
+            if m:
+                freq = int(m.group(1)); link["freq_mhz"] = freq
+                if 2412 <= freq <= 2472:
+                    link["channel"] = (freq - 2407) // 5
+                elif freq == 2484:
+                    link["channel"] = 14
+                elif 5000 <= freq <= 5900:
+                    link["channel"] = (freq - 5000) // 5
+        elif line.startswith("tx bitrate:"):
+            link["bitrate"] = line.split(":", 1)[1].strip() or None
+    return link
+
+def network_status(with_extras=True):
+    devs = _net_devices()
+    lan = next((d for d in devs if d["type"] == "ethernet"
+                and not d["state"].startswith("unmanaged")), None)
+    wifi = next((d for d in devs if d["type"] == "wifi"), None)
+    result = {"lan": None, "wifi": None, "primary": None,
+              "wifi_radio": None}
+    if lan:
+        info = _net_device_info(lan)
+        info["speed_mbps"] = None
+        try:
+            speed = int(open("/sys/class/net/%s/speed" % lan["device"]).read())
+            if speed > 0: info["speed_mbps"] = speed
+        except Exception:
+            pass
+        try:
+            info["carrier"] = open(
+                "/sys/class/net/%s/carrier" % lan["device"]).read().strip() == "1"
+        except Exception:
+            info["carrier"] = info["connected"]
+        result["lan"] = info
+    if wifi:
+        info = _net_device_info(wifi)
+        info.update(_wifi_link(wifi["device"]))
+        if not info["ssid"] and info["connected"]:
+            info["ssid"] = info["connection"]
+        result["wifi"] = info
+    rc, out = _nmcli(["radio", "wifi"])
+    if rc == 0:
+        result["wifi_radio"] = out.strip() == "enabled"
+    # Jalur utama = default route metric terkecil.
+    rc, out = run(["ip", "route", "show", "default"], timeout=10)
+    best = None
+    if rc == 0:
+        for line in out.splitlines():
+            m = re.search(r"\bdev (\S+)", line)
+            if not m: continue
+            mm = re.search(r"\bmetric (\d+)", line)
+            metric = int(mm.group(1)) if mm else 0
+            if best is None or metric < best[0]:
+                best = (metric, m.group(1))
+    if best:
+        result["primary"] = best[1]
+    if with_extras:
+        return _connectivity_extras(result)
+    result["ap"] = _ap_status()
+    return result
+
+
+def _ping_ms(host):
+    if not host:
+        return None
+    rc, out = run(["ping", "-c", "1", "-W", "2", host], timeout=5)
+    m = re.search(r"time[=<]([0-9.]+) ms", out)
+    return float(m.group(1)) if rc == 0 and m else None
+
+def _connectivity_extras(result):
+    """Internet dan AP: baca saja, ringan."""
+    gateway = None
+    for info in (result.get("lan"), result.get("wifi")):
+        if info and info.get("gateway"):
+            gateway = info["gateway"]; break
+    dns_ok = None
+    try:
+        rc, _ = run(["getent", "hosts", "example.com"], timeout=4)
+        dns_ok = rc == 0
+    except Exception:
+        dns_ok = False
+    result["internet"] = {"gateway": gateway,
+                          "gateway_ping_ms": _ping_ms(gateway),
+                          "dns_ok": dns_ok}
+    result["ap"] = _ap_status()
+    return result
+
+def _ap_status():
+    ap = {"active": False, "ssid": None, "available": False,
+          "security": None, "has_password": False}
+    if os.path.exists("/etc/abayos-ap/hostapd.conf"):
+        ap["available"] = True
+        ap["security"] = "open"
+        try:
+            passphrase = ""
+            for line in open("/etc/abayos-ap/hostapd.conf"):
+                line = line.rstrip("\n")
+                if line.startswith("ssid="):
+                    ap["ssid"] = line[5:]
+                elif line.startswith("wpa="):
+                    # Kunci terakhir yang berlaku, sama seperti hostapd.
+                    ap["security"] = ("wpa2" if line[4:].strip() not in ("", "0")
+                                      else "open")
+                elif line.startswith("wpa_passphrase="):
+                    passphrase = line[15:]
+            ap["has_password"] = ap["security"] == "wpa2" and bool(passphrase)
+        except Exception:
+            pass
+        rc, out = run(["systemctl", "is-active", "abayos-ap"], timeout=10)
+        ap["active"] = out.strip() == "active"
+    return ap
+
+def _radio_enabled():
+    rc, out = _nmcli(["radio", "wifi"])
+    return out.strip() == "enabled" if rc == 0 else None
+
+def _guard_wifi_client(action):
+    """Tolak aksi client Wi-Fi yang bertabrakan dengan AP/radio mati
+    dengan pesan jelas, bukan error nmcli mentah/menyesatkan."""
+    if _ap_status().get("active"):
+        raise ApiError(
+            "hotspot sedang menyala; matikan hotspot dulu untuk " + action, 409)
+    if _radio_enabled() is False:
+        raise ApiError(
+            "radio Wi-Fi sedang mati; nyalakan Wi-Fi dulu untuk " + action, 409)
+
+def network_summary():
+    """Ringkasan koneksi ringan untuk daftar pemilih node."""
+    st = network_status(with_extras=False)
+    lan, wifi, ap = st.get("lan") or {}, st.get("wifi") or {}, st.get("ap") or {}
+    return {"lan_connected": bool(lan.get("connected")),
+            "lan_ip": (lan.get("ip") or "").split("/")[0] or None,
+            "wifi_connected": bool(wifi.get("connected")),
+            "wifi_ssid": wifi.get("ssid"),
+            "wifi_ip": (wifi.get("ip") or "").split("/")[0] or None,
+            "wifi_radio": st.get("wifi_radio"),
+            "ap_active": bool(ap.get("active")),
+            "ap_ssid": ap.get("ssid")}
+
+def ap_toggle(enabled):
+    """Saklar AP bawaan server. Menyalakan AP mengambil alih wlan0
+    (Wi-Fi client cadangan putus); mematikannya mengembalikan wlan0
+    ke NetworkManager agar client tersambung lagi otomatis.
+    Idempoten dan kegagalan parsial di-rollback."""
+    if not isinstance(enabled, bool):
+        raise ApiError("nilai AP tidak valid")
+    if not os.path.exists("/etc/abayos-ap/hostapd.conf"):
+        raise ApiError("konfigurasi AP tidak ditemukan di server ini", 404)
+    device = _wifi_device()
+    with NET_LOCK:
+        active = _ap_status().get("active")
+        if enabled == active:
+            pass  # sudah pada keadaan tujuan: jangan ganggu apa pun
+        elif enabled:
+            if _radio_enabled() is False:
+                raise ApiError(
+                    "radio Wi-Fi sedang mati; nyalakan Wi-Fi dulu "
+                    "sebelum menyalakan hotspot", 409)
+            run(["nmcli", "device", "set", device, "managed", "no"],
+                timeout=30)
+            rc, out = run(["systemctl", "start", "abayos-ap",
+                           "abayos-ap-dhcp"], timeout=60)
+            time.sleep(2)
+            if rc != 0 or not _ap_status().get("active"):
+                run(["systemctl", "stop", "abayos-ap-dhcp", "abayos-ap"],
+                    timeout=60)
+                run(["ip", "addr", "del", "192.168.50.1/24", "dev", device],
+                    timeout=15)
+                run(["nmcli", "device", "set", device, "managed", "yes"],
+                    timeout=30)
+                raise ApiError(
+                    "gagal menyalakan hotspot, Wi-Fi client dipulihkan: "
+                    + out.strip()[:200], 502)
+        else:
+            rc, out = run(["systemctl", "stop", "abayos-ap-dhcp",
+                           "abayos-ap"], timeout=60)
+            if rc != 0 or _ap_status().get("active"):
+                raise ApiError(
+                    "gagal mematikan hotspot: " + out.strip()[:200], 502)
+            run(["ip", "addr", "del", "192.168.50.1/24", "dev", device],
+                timeout=15)
+            run(["nmcli", "device", "set", device, "managed", "yes"],
+                timeout=30)
+            time.sleep(2)
+    return {"ok": True, "status": network_status()}
+
+def validate_ap_config(ssid, security, password):
+    # SSID dipertahankan persis (spasi tepi sah); hanya kosong total
+    # dan karakter kontrol yang ditolak.
+    if not isinstance(ssid, str) or not ssid.strip():
+        raise ApiError("nama hotspot wajib diisi")
+    if len(ssid.encode()) > 32 or any(ord(c) < 32 or ord(c) == 127
+                                      for c in ssid):
+        raise ApiError("nama hotspot tidak valid (maksimal 32 byte)")
+    if security not in ("open", "wpa2"):
+        raise ApiError("keamanan hotspot tidak valid")
+    if password is None: password = ""
+    # Passphrase WPA2 adalah ASCII tercetak 8-63; newline/karakter
+    # kontrol ditolak agar tidak bisa menyuntikkan baris hostapd.conf.
+    if not isinstance(password, str) or len(password) > 63 or any(
+            ord(c) < 32 or ord(c) > 126 for c in password):
+        raise ApiError("password hotspot tidak valid")
+    if security == "wpa2" and password and len(password) < 8:
+        raise ApiError("password hotspot WPA2 minimal 8 karakter")
+    return ssid, security, password
+
+def ap_configure(ssid, security, password):
+    """Ubah nama/keamanan/password hotspot di konfigurasi hostapd.
+
+    Password hanya ditulis ke hostapd.conf (chmod 600), tidak pernah
+    disimpan di state/log ABAYOS dan tidak ditampilkan kembali.
+    Password kosong pada WPA2 berarti password lama dipertahankan.
+    Bila hotspot sedang menyala, hostapd di-restart agar perubahan
+    berlaku (klien terputus sesaat); kegagalan mengembalikan
+    konfigurasi sebelumnya.
+    """
+    ssid, security, password = validate_ap_config(ssid, security, password)
+    conf_path = "/etc/abayos-ap/hostapd.conf"
+    if not os.path.exists(conf_path):
+        raise ApiError("konfigurasi AP tidak ditemukan di server ini", 404)
+    with NET_LOCK:
+        old_text = open(conf_path).read()
+        old_pass = None
+        kept = []
+        for line in old_text.splitlines():
+            key = line.split("=", 1)[0].strip() if "=" in line else ""
+            if key == "wpa_passphrase":
+                old_pass = line.split("=", 1)[1]
+            if key in ("ssid", "wpa", "wpa_passphrase", "wpa_key_mgmt",
+                       "rsn_pairwise", "wpa_pairwise"):
+                continue
+            kept.append(line)
+        if security == "wpa2":
+            use_pass = password or old_pass
+            if not use_pass or len(use_pass) < 8:
+                raise ApiError(
+                    "password hotspot WPA2 wajib diisi (8-63 karakter)")
+        lines = kept + ["ssid=" + ssid]
+        if security == "wpa2":
+            lines += ["wpa=2", "wpa_passphrase=" + use_pass,
+                      "wpa_key_mgmt=WPA-PSK", "rsn_pairwise=CCMP"]
+        else:
+            lines += ["wpa=0"]
+        new_text = "\n".join(lines) + "\n"
+        tmp = conf_path + ".tmp"
+        with open(tmp, "w") as f:
+            f.write(new_text)
+        os.chmod(tmp, 0o600)
+        os.replace(tmp, conf_path)
+        rc, out = run(["systemctl", "is-active", "abayos-ap"], timeout=10)
+        was_active = out.strip() == "active"
+        if was_active:
+            rc, out = run(["systemctl", "restart", "abayos-ap",
+                           "abayos-ap-dhcp"], timeout=60)
+            time.sleep(2)
+            rc2, out2 = run(["systemctl", "is-active", "abayos-ap"],
+                            timeout=10)
+            if rc != 0 or out2.strip() != "active":
+                with open(tmp, "w") as f:
+                    f.write(old_text)
+                os.chmod(tmp, 0o600)
+                os.replace(tmp, conf_path)
+                run(["systemctl", "restart", "abayos-ap",
+                     "abayos-ap-dhcp"], timeout=60)
+                raise ApiError(
+                    "gagal menerapkan pengaturan hotspot, konfigurasi "
+                    "sebelumnya dipulihkan", 502)
+    return {"ok": True, "status": network_status()}
+
+def wifi_scan():
+    """Pindai SSID dengan rescan sungguhan, bukan cache lama.
+
+    nmcli device wifi list --rescan yes bisa menjawab daftar cache
+    sebelum scan baru selesai, jadi hotspot yang baru dinyalakan
+    (mis. hotspot HP) tidak muncul. Di sini rescan dipaksa dulu,
+    lalu daftar dibaca beberapa kali sambil menunggu hasil scan
+    masuk, dan semua SSID 2,4 GHz yang terbaca ditampilkan
+    termasuk yang sinyalnya lemah.
+    """
+    _guard_wifi_client("memindai jaringan Wi-Fi")
+    device = _wifi_device()
+    seen = {}
+    last_err = ""
+    with NET_LOCK:
+        # Paksa scan baru; error "scan already in progress" diabaikan
+        # karena hasil scan yang sedang jalan tetap dibaca di bawah.
+        _nmcli(["device", "wifi", "rescan", "ifname", device], timeout=30)
+        for attempt in range(5):
+            time.sleep(2)
+            rc, out = _nmcli(["-t", "-f",
+                              "IN-USE,SSID,SIGNAL,CHAN,SECURITY",
+                              "device", "wifi", "list", "--rescan", "no",
+                              "ifname", device], timeout=30)
+            if rc != 0:
+                last_err = out.strip()
+                continue
+            for line in out.splitlines():
+                f = _nm_split(line)
+                if len(f) < 5 or not f[1]:
+                    continue
+                try: signal = int(f[2])
+                except ValueError: signal = 0
+                entry = {"ssid": f[1], "signal": signal,
+                         "channel": f[3] or None, "security": f[4] or None,
+                         "in_use": f[0].strip() == "*"}
+                # SSID sama beda keamanan adalah jaringan berbeda
+                # untuk form hubungkan; jangan digabung.
+                key = (f[1], f[4] or "")
+                if key not in seen or signal > seen[key]["signal"]:
+                    seen[key] = entry
+            # Beri waktu hasil scan masuk penuh sebelum menjawab;
+            # berhenti lebih awal hanya bila daftar sudah stabil.
+            if attempt >= 2 and seen:
+                break
+    if not seen and last_err:
+        raise ApiError("scan Wi-Fi gagal: " + last_err[:200], 502)
+    return {"networks": sorted(seen.values(),
+                               key=lambda n: -n["signal"])[:100]}
+
+def _wifi_device():
+    wifi = next((d for d in _net_devices() if d["type"] == "wifi"), None)
+    if not wifi:
+        raise ApiError("perangkat Wi-Fi tidak ditemukan", 404)
+    return wifi["device"]
+
+def validate_wifi_connect(ssid, password):
+    # SSID persis seperti hasil scan (spasi tepi sah).
+    if not isinstance(ssid, str) or not ssid.strip():
+        raise ApiError("SSID wajib diisi")
+    if len(ssid.encode()) > 32 or any(ord(c) < 32 or ord(c) == 127
+                                      for c in ssid):
+        raise ApiError("SSID tidak valid (maksimal 32 byte)")
+    if password is None: password = ""
+    if not isinstance(password, str) or len(password) > 64 or any(
+            ord(c) < 32 or ord(c) == 127 for c in password):
+        raise ApiError("password Wi-Fi tidak valid")
+    if password and len(password) < 8:
+        raise ApiError("password Wi-Fi minimal 8 karakter")
+    return ssid, password
+
+def _wifi_verified(ssid):
+    """Status bila Wi-Fi sungguhan terhubung ke ssid dan dapat IP."""
+    st = network_status()
+    wifi = st.get("wifi") or {}
+    if wifi.get("connected") and wifi.get("ssid") == ssid and wifi.get("ip"):
+        return st
+    return None
+
+def _saved_wifi_psk(ssid):
+    """(profil_ada, psk_lama) dari NetworkManager; psk hanya di memori."""
+    rc, _ = _nmcli(["-t", "-f", "connection.id", "connection", "show",
+                    "id", ssid])
+    if rc != 0:
+        return False, None
+    rc, out = _nmcli(["-s", "-g", "802-11-wireless-security.psk",
+                      "connection", "show", "id", ssid])
+    psk = out.strip() if rc == 0 else ""
+    return True, psk or None
+
+def wifi_connect(ssid, password):
+    ssid, password = validate_wifi_connect(ssid, password)
+    _guard_wifi_client("menghubungkan Wi-Fi")
+    device = _wifi_device()
+    # nmcli bisa menjawab sukses sebelum aktivasi sungguhan selesai
+    # (mis. connect ulang SSID yang sama dengan password salah lalu
+    # koneksi jatuh di latar belakang). Karena itu hasil connect
+    # selalu diverifikasi: SSID aktif harus sama dan IP harus didapat.
+    # Profil tersimpan lama juga dijaga: password salah tidak boleh
+    # menimpa password benar yang sudah tersimpan di NetworkManager.
+    # Seluruh operasi terkunci: verifikasi dan pemulihan profil tidak
+    # boleh disela aksi jaringan lain.
+    with NET_LOCK:
+        return _wifi_connect_locked(ssid, password, device)
+
+def _wifi_connect_locked(ssid, password, device):
+    before = network_status().get("wifi") or {}
+    prev_ssid = before.get("ssid") if before.get("connected") else None
+    profile_existed, old_psk = (False, None)
+    if password:
+        profile_existed, old_psk = _saved_wifi_psk(ssid)
+    if True:
+        if password:
+            rc, out = _nmcli(["device", "wifi", "connect", ssid,
+                              "password", password, "ifname", device],
+                             timeout=90)
+        else:
+            # Tanpa password: pakai profil tersimpan bila ada, selain itu
+            # coba jaringan terbuka.
+            rc, out = _nmcli(["connection", "up", "id", ssid], timeout=90)
+            if rc != 0:
+                rc, out = _nmcli(["device", "wifi", "connect", ssid,
+                                  "ifname", device], timeout=90)
+    # Verifikasi sungguhan sebelum menyatakan terhubung.
+    deadline = time.time() + (45 if rc == 0 else 6)
+    while True:
+        st = _wifi_verified(ssid)
+        if st:
+            return {"ok": True, "verified": True, "status": st}
+        if time.time() >= deadline:
+            break
+        time.sleep(2)
+    # Gagal: pulihkan profil lama dan koneksi sebelumnya bila ada.
+    if True:
+        if password and profile_existed and old_psk:
+            _nmcli(["connection", "modify", "id", ssid,
+                    "wifi-sec.psk", old_psk], timeout=30)
+        elif password and not profile_existed:
+            _nmcli(["connection", "delete", "id", ssid], timeout=30)
+        if prev_ssid:
+            _nmcli(["connection", "up", "id", prev_ssid,
+                    "ifname", device], timeout=60)
+    clean = out.replace(password, "***") if password else out
+    detail = clean.strip().splitlines()[-1][:200] if clean.strip() else ""
+    if "No network with SSID" in clean:
+        reason = ("jaringan tidak ditemukan; periksa nama SSID, "
+                  "hotspot/jaringan mungkin mati atau di luar jangkauan")
+        if not password and not profile_existed:
+            reason += "; bila jaringan memakai password, isi passwordnya"
+    elif not password and not profile_existed:
+        reason = ("password wajib diisi untuk jaringan ini atau "
+                  "jaringan tidak terjangkau")
+    else:
+        reason = "password salah atau jaringan tidak terjangkau"
+    raise ApiError(
+        "gagal terhubung ke Wi-Fi %s: %s, server tidak terhubung ke "
+        "jaringan itu%s"
+        % (ssid, reason,
+           (" (" + detail + ")") if detail and rc != 0 else ""), 502)
+
+def wifi_disconnect():
+    _guard_wifi_client("memutuskan Wi-Fi")
+    device = _wifi_device()
+    with NET_LOCK:
+        wifi = network_status().get("wifi") or {}
+        if not wifi.get("connected"):
+            return {"ok": True, "status": network_status()}
+        rc, out = _nmcli(["device", "disconnect", device], timeout=60)
+    if rc != 0:
+        raise ApiError("gagal memutus Wi-Fi: " + out.strip()[:200], 502)
+    return {"ok": True, "status": network_status()}
+
+def wifi_radio(enabled):
+    if not isinstance(enabled, bool):
+        raise ApiError("nilai radio Wi-Fi tidak valid")
+    if not enabled and _ap_status().get("active"):
+        raise ApiError(
+            "hotspot sedang menyala; matikan hotspot dulu sebelum "
+            "mematikan radio Wi-Fi", 409)
+    with NET_LOCK:
+        if _radio_enabled() is enabled:
+            return {"ok": True, "status": network_status()}
+        rc, out = _nmcli(["radio", "wifi", "on" if enabled else "off"],
+                         timeout=30)
+    if rc != 0:
+        raise ApiError("gagal mengubah radio Wi-Fi: " +
+                       out.strip()[:200], 502)
+    return {"ok": True, "status": network_status()}
 
 # ---------- metrics & docker (dipakai controller lokal & agent) ----------
 def _cpu_snapshot():
@@ -5678,6 +6207,17 @@ def execute_command(cmd):
     if t == "edit_app": return do_edit_app(p.get("group_id"), p)
     if t == "custom_install": return do_custom_install(p)
     if t == "disk_eject": return eject_disk(p.get("path") or "")
+    if t == "network_status": return network_status()
+    if t == "network_summary": return network_summary()
+    if t == "network_scan": return wifi_scan()
+    if t == "network_connect":
+        return wifi_connect(p.get("ssid"), p.get("password"))
+    if t == "network_disconnect": return wifi_disconnect()
+    if t == "network_radio": return wifi_radio(p.get("enabled"))
+    if t == "network_ap": return ap_toggle(p.get("enabled"))
+    if t == "network_ap_config":
+        return ap_configure(p.get("ssid"), p.get("security"),
+                            p.get("password"))
     if t == "file_list": return list_files_data(p.get("path") or "/DATA")
     if t == "file_mkdir": return file_mkdir_data(p.get("path") or "")
     if t == "file_manifest": return path_manifest(p.get("path") or "")
@@ -5797,6 +6337,9 @@ COMMAND_TTL = {
     "uninstall": 3600, "edit_app": 3600, "check_updates": 1800,
     "action": 600, "group_action": 600, "logs": 600, "group_logs": 600,
     "app_detail": 600, "disk_eject": 600,
+    "network_status": 180, "network_summary": 120, "network_scan": 240,
+    "network_connect": 360, "network_disconnect": 180,
+    "network_radio": 180, "network_ap": 240, "network_ap_config": 240,
 }
 
 def _prune_jobs_and_commands():
@@ -5828,7 +6371,7 @@ def _error_status(exc):
     return 500
 
 def dispatch(node_id, cmd_type, payload, wait=False, on_done=None,
-             owner=None, permission=None, ttl=None):
+             owner=None, permission=None, ttl=None, sensitive=False):
     """Jalankan perintah di node; job terikat pemilik + izin pembuatnya."""
     _prune_jobs_and_commands()
     job_id = secrets.token_hex(8)
@@ -5852,9 +6395,12 @@ def dispatch(node_id, cmd_type, payload, wait=False, on_done=None,
         if wait: th.join(1200)
     else:
         with LOCK:
+            if sensitive:
+                SENSITIVE_PAYLOADS[job_id] = payload
             STATE["commands"][job_id] = {
                 "id": job_id, "node": node_id, "type": cmd_type,
-                "payload": payload, "status": "queued", "created": now(),
+                "payload": {} if sensitive else payload,
+                "status": "queued", "created": now(),
                 "expires_at": expires_at, "owner": owner,
                 "permission": permission}
             save_state(STATE)
@@ -5867,6 +6413,7 @@ def dispatch(node_id, cmd_type, payload, wait=False, on_done=None,
                         STATE["commands"].pop(job_id, None)
                         save_state(STATE)
                 if c.get("status") in ("done", "error", "cancelled"):
+                    SENSITIVE_PAYLOADS.pop(job_id, None)
                     JOBS[job_id].update(
                         status="error" if c["status"] == "cancelled" else c["status"],
                         result=c.get("result"), error=c.get("error"),
@@ -5876,6 +6423,7 @@ def dispatch(node_id, cmd_type, payload, wait=False, on_done=None,
                         except Exception: pass
                     break
                 if now() > expires_at:
+                    SENSITIVE_PAYLOADS.pop(job_id, None)
                     cancel_command(job_id, "perintah sudah kedaluwarsa dan dibatalkan")
                     JOBS[job_id].update(
                         status="error",
@@ -5888,6 +6436,7 @@ def dispatch(node_id, cmd_type, payload, wait=False, on_done=None,
 
 def cancel_command(job_id, reason="perintah dibatalkan"):
     """Batalkan perintah agent yang belum selesai; tidak akan dieksekusi."""
+    SENSITIVE_PAYLOADS.pop(job_id, None)
     with LOCK:
         cmd = STATE.get("commands", {}).get(job_id)
         if cmd and cmd.get("status") in ("queued", "running"):
@@ -5932,7 +6481,7 @@ def node_name(node_id):
         node = STATE["nodes"].get(node_id) or {}
         return node.get("name") or node_id
 
-def node_call(node_id, cmd_type, payload, timeout=180):
+def node_call(node_id, cmd_type, payload, timeout=180, sensitive=False):
     """Jalankan perintah di node mana pun dan tunggu hasilnya.
 
     Timeout membatalkan perintah di antrean agent, jadi perintah basi
@@ -5942,7 +6491,8 @@ def node_call(node_id, cmd_type, payload, timeout=180):
         return execute_command({"type": cmd_type, "payload": payload})
     if not node_online(node_id):
         raise RuntimeError("node %s tidak online" % node_name(node_id))
-    job = dispatch(node_id, cmd_type, payload, ttl=timeout + 30)
+    job = dispatch(node_id, cmd_type, payload, ttl=timeout + 30,
+                   sensitive=sensitive)
     deadline = time.time() + timeout
     while time.time() < deadline:
         if job.get("status") == "done":
@@ -5970,6 +6520,66 @@ def node_call(node_id, cmd_type, payload, timeout=180):
                error="node %s tidak menjawab perintah %s dalam %d detik"
                      % (node_name(node_id), cmd_type, timeout))
     raise RuntimeError(job["error"])
+
+# ---------- konektivitas per node (menu Konektivitas) ----------
+def network_node_meta(node_id):
+    """Meta node untuk menu Konektivitas; 404 bila tidak dikenal."""
+    if node_id == "local":
+        return {"id": "local", "name": local_node_name(),
+                "hostname": socket.gethostname(),
+                "address": local_node_address(), "role": "controller",
+                "online": True}
+    with LOCK:
+        n = STATE["nodes"].get(node_id)
+        if not n:
+            raise ApiError("node tidak ditemukan", 404)
+        return {"id": node_id, "name": n.get("name") or node_id,
+                "hostname": n.get("hostname"), "address": n.get("address"),
+                "role": "agent",
+                "online": now() - n.get("last_seen", 0) < 30,
+                "last_seen": n.get("last_seen")}
+
+def connectivity_nodes():
+    """Daftar node untuk pemilih di menu Konektivitas.
+
+    Node online disertai ringkasan koneksi; node mati hanya ditandai
+    mati (keputusan lama: admin yang memutuskan, tanpa failover).
+    """
+    with LOCK:
+        ids = ["local"] + list(STATE["nodes"].keys())
+    nodes = [network_node_meta(i) for i in ids]
+    def fill(node):
+        if not node["online"]:
+            node["summary"] = None
+            return
+        try:
+            if node["id"] == "local":
+                node["summary"] = network_summary()
+            else:
+                node["summary"] = node_call(node["id"], "network_summary",
+                                            {}, timeout=6)
+        except Exception as e:
+            node["summary"] = None
+            node["summary_error"] = str(e)[:200]
+    threads = [threading.Thread(target=fill, args=(n,), daemon=True)
+               for n in nodes]
+    for th in threads: th.start()
+    for th in threads: th.join(8)
+    return nodes
+
+def network_node_call(node_id, cmd_type, payload, timeout=90,
+                      sensitive=False):
+    """Status/aksi jaringan di node terpilih, dengan cek mati/404."""
+    meta = network_node_meta(node_id)
+    if not meta["online"]:
+        raise ApiError("node %s sedang mati" % meta["name"], 409)
+    try:
+        return node_call(node_id, cmd_type, payload, timeout=timeout,
+                         sensitive=sensitive)
+    except ApiError:
+        raise
+    except RuntimeError as e:
+        raise ApiError(str(e), 502)
 
 def set_job_progress(job_id, phase, percent=None, bytes_done=None,
                      bytes_total=None):
@@ -6716,6 +7326,23 @@ class Handler(BaseHTTPRequestHandler):
                              "hostname": hostname, "role": "agent",
                              "online": now() - n.get("last_seen", 0) < 30})
             return self.send_json(result)
+        if path == "/api/network/nodes":
+            if not self.require(admin=True): return
+            return self.send_json({"nodes": connectivity_nodes()})
+        if path == "/api/network":
+            if not self.require(admin=True): return
+            node_id = q.get("node", ["local"])[0] or "local"
+            if not isinstance(node_id, str) or len(node_id) > 100:
+                return self.send_json({"error": "node tidak valid"}, 400)
+            try:
+                meta = network_node_meta(node_id)
+                status = network_node_call(node_id, "network_status", {},
+                                           timeout=60)
+            except ApiError as e:
+                return self.send_json({"error": str(e)}, e.status)
+            if isinstance(status, dict):
+                status["node"] = meta
+            return self.send_json(status)
         if path == "/api/nodes":
             if not self.require("view_dashboard"): return
             nodes = all_nodes()
@@ -6868,9 +7495,13 @@ class Handler(BaseHTTPRequestHandler):
                         changed = True
                         continue
                     c["status"] = "running"; c["started_at"] = now()
-                    cmds.append({k: c.get(k) for k in
-                                 ("id", "node", "type", "payload", "status",
-                                  "created", "expires_at")})
+                    item = {k: c.get(k) for k in
+                            ("id", "node", "type", "payload", "status",
+                             "created", "expires_at")}
+                    secret = SENSITIVE_PAYLOADS.pop(c["id"], None)
+                    if secret is not None:
+                        item["payload"] = secret
+                    cmds.append(item)
                     changed = True
                 if changed: save_state(STATE)
             return self.send_json({"commands": cmds})
@@ -7565,6 +8196,49 @@ class Handler(BaseHTTPRequestHandler):
                     p.update(status="rejected", rejected=True, token=None)
                     save_state(STATE)
                     return self.send_json({"ok": True})
+        if path.startswith("/api/network/"):
+            if not self.require(admin=True): return
+            node_id = data.get("node") or "local"
+            if not isinstance(node_id, str) or len(node_id) > 100:
+                return self.send_json({"error": "node tidak valid"}, 400)
+            try:
+                if path == "/api/network/wifi/scan":
+                    return self.send_json(network_node_call(
+                        node_id, "network_scan", {}, timeout=120))
+                if path == "/api/network/wifi/connect":
+                    ssid, password = validate_wifi_connect(
+                        data.get("ssid"), data.get("password"))
+                    return self.send_json(network_node_call(
+                        node_id, "network_connect",
+                        {"ssid": ssid, "password": password},
+                        timeout=300, sensitive=True))
+                if path == "/api/network/wifi/disconnect":
+                    return self.send_json(network_node_call(
+                        node_id, "network_disconnect", {}, timeout=90))
+                if path == "/api/network/ap":
+                    if not isinstance(data.get("enabled"), bool):
+                        raise ApiError("nilai AP tidak valid")
+                    return self.send_json(network_node_call(
+                        node_id, "network_ap",
+                        {"enabled": data["enabled"]}, timeout=90))
+                if path == "/api/network/ap/config":
+                    ssid, security, password = validate_ap_config(
+                        data.get("ssid"), data.get("security"),
+                        data.get("password"))
+                    return self.send_json(network_node_call(
+                        node_id, "network_ap_config",
+                        {"ssid": ssid, "security": security,
+                         "password": password},
+                        timeout=120, sensitive=True))
+                if path == "/api/network/wifi/radio":
+                    if not isinstance(data.get("enabled"), bool):
+                        raise ApiError("nilai radio Wi-Fi tidak valid")
+                    return self.send_json(network_node_call(
+                        node_id, "network_radio",
+                        {"enabled": data["enabled"]}, timeout=60))
+            except ApiError as e:
+                return self.send_json({"error": str(e)}, e.status)
+            return self.send_json({"error": "tidak ditemukan"}, 404)
         if path == "/api/disks/eject":
             user = self.require(admin=True)
             if not user: return

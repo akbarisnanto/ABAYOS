@@ -29,6 +29,7 @@ tens of megabytes of RAM.
 - [First run](#first-run)
 - [Installing applications](#installing-applications)
 - [Adding a node](#adding-a-node)
+- [Connectivity](#connectivity)
 - [Users and permissions](#users-and-permissions)
 - [Architecture](#architecture)
 - [Security](#security)
@@ -94,6 +95,10 @@ a small multi-box setup needs:
   data transfer and rollback on failure.
 
 **Administration**
+- Connectivity menu (admin only): pick a node, then manage its Wi-Fi
+  or hotspot. Scan and join Wi-Fi networks (including hidden SSIDs),
+  disconnect, toggle the radio, and run a hotspot with a configurable
+  name, security mode, and password.
 - Multi-user accounts with per-feature permissions; admin-only file
   manager and web terminal.
 - Two-panel file manager (source/destination) that copies within a node
@@ -221,6 +226,26 @@ The agent connects **out** to the controller and opens no listening
 port, so no port forwarding is needed on the node. Keep every node on
 the same ABAYOS version as the controller; cross-node features refuse
 mismatched versions with a clear message rather than failing silently.
+
+## Connectivity
+
+Admins can manage each node's network from the Connectivity menu in
+the sidebar. Pick a node first, then use the two tabs:
+
+- **Wi-Fi** — scan nearby networks, connect (including hidden SSIDs),
+  disconnect, and turn the radio on or off. A wrong password is
+  reported as an error and the previous connection is restored; the
+  interface never shows a connection that did not actually happen.
+- **Hotspot** — set the hotspot name, security mode (open or WPA2),
+  and password, then switch it on or off. Turning it off returns the
+  node to its Wi-Fi client connection.
+
+Regular users and anonymous visitors have no access to network
+settings. Wi-Fi management uses NetworkManager on the node. Hotspot
+mode additionally requires a hostapd access-point setup on the node
+(`abayos-ap` service with `/etc/abayos-ap/hostapd.conf`), and its
+capability depends on the node's wireless chip and driver — for
+example, 2.4 GHz-only chips create 2.4 GHz hotspots.
 
 ## Users and permissions
 

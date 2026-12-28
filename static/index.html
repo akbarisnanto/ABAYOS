@@ -43,6 +43,7 @@
     <button data-view="files" id="nav-files"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg><span data-i18n="files"></span></button>
     <button data-view="users" id="nav-users"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.2 3.4-5 6.5-5s5.7 1.8 6.5 5"/><path d="M15.8 4.9a3.5 3.5 0 0 1 0 6.2"/><path d="M17.6 15.2c2 .6 3.4 2.3 3.9 4.8"/></svg><span data-i18n="users"></span></button>
     <button data-view="nodes" id="nav-nodes"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.5h.01M7 16.5h.01"/></svg><span data-i18n="nodes"></span></button>
+    <button data-view="network" id="nav-network" class="hidden"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 9a15 15 0 0 1 19 0"/><path d="M5.5 12.5a10.5 10.5 0 0 1 13 0"/><path d="M8.6 16a6 6 0 0 1 6.8 0"/><path d="M12 19.5h.01"/></svg><span data-i18n="network"></span></button>
     <button data-view="terminal" id="nav-terminal" class="hidden"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m7 9 3 3-3 3"/><path d="M12.5 15H17"/></svg><span data-i18n="terminal"></span></button>
     <button data-view="settings" id="nav-settings"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h9.8M17.2 6H21M3 12h2.8M10.2 12H21M3 18h10.8M18.2 18H21"/><circle cx="15" cy="6" r="2.2"/><circle cx="8" cy="12" r="2.2"/><circle cx="16" cy="18" r="2.2"/></svg><span data-i18n="settings"></span></button>
   </nav>
@@ -147,6 +148,10 @@
       <div id="invite-box"></div>
       <h3 data-i18n="pending"></h3><div id="pending-list" class="list"></div>
       <h3 data-i18n="nodes"></h3><div id="node-manage" class="list"></div>
+    </section>
+    <section id="view-network" class="view hidden">
+      <h2 data-i18n="network"></h2>
+      <div id="network-body"></div>
     </section>
     <section id="view-terminal" class="view hidden">
       <h2 data-i18n="terminal"></h2>

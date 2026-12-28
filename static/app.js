@@ -296,6 +296,55 @@ reorder_keyboard_hint:"Alt+Left/Right arrow moves the focused icon"});
 // drag_hint lama ditambah petunjuk keyboard (A14).
 I18N.id.drag_hint="Tahan lalu geser ikon untuk mengatur urutan · Alt+panah kiri/kanan untuk ikon yang fokus";
 I18N.en.drag_hint="Press and hold, then drag icons to rearrange · Alt+Left/Right for the focused icon";
+Object.assign(I18N.id,{network:"Konektivitas",net_loading:"Memuat status jaringan…",net_choose_node:"Pilih Node",net_choose_node_hint:"Mau mengatur koneksi node yang mana?",net_change_node:"Ganti node",net_ap_name:"Nama hotspot (SSID)",net_ap_security:"Keamanan",net_ap_open:"Terbuka (tanpa password)",net_ap_wpa2:"WPA2 (pakai password)",net_ap_password:"Password hotspot",net_ap_password_keep:"Kosongkan bila tidak diganti",net_ap_save:"Simpan Pengaturan Hotspot",net_ap_saved:"Pengaturan hotspot disimpan",net_ap_restart_warn:"Hotspot sedang menyala. Menyimpan akan me-restart hotspot dan klien yang terhubung akan terputus sesaat. Lanjutkan?",net_connect_unverified:ssid=>"Belum terhubung ke "+ssid+". Periksa password lalu coba lagi.",net_node_main:"node utama",net_node_offline:"Node mati, tidak bisa diatur sekarang.",
+net_primary:"Jalur utama",net_lan:"LAN (kabel)",net_wifi:"Wi-Fi",
+net_connected:"Terhubung",net_disconnected:"Tidak terhubung",
+net_ip:"Alamat IP",net_gateway:"Gateway",net_link_speed:"Kecepatan link",
+net_ssid:"SSID",net_signal:"Sinyal",net_channel:"Channel",
+net_radio_on:"Wi-Fi menyala",net_radio_off:"Wi-Fi mati",
+net_turn_on:"Nyalakan Wi-Fi",net_turn_off:"Matikan Wi-Fi",
+net_disconnect:"Putuskan Wi-Fi",net_scan:"Pindai Jaringan Wi-Fi",
+net_scanning:"Memindai…",net_scan_empty:"Tidak ada jaringan Wi-Fi terlihat.",
+net_connect:"Hubungkan",net_connecting:"Menghubungkan…",
+net_wifi_password:"Password Wi-Fi",net_password_hint:"Kosongkan bila jaringan terbuka atau sudah pernah tersimpan di server. Password hanya diteruskan ke NetworkManager, tidak disimpan ABAYOS.",
+net_admin_only:"Pengaturan jaringan khusus admin.",
+net_warn_primary_wifi:"Wi-Fi saat ini adalah jalur utama server. Memutus/mematikannya bisa membuat server tidak terjangkau sampai kabel LAN terhubung. Lanjutkan?",
+net_warn_switch:"Server akan berpindah jaringan Wi-Fi. Bila kamu membuka ABAYOS lewat Wi-Fi ini, koneksimu bisa terputus sesaat. Lanjutkan?",
+net_done_connect:ssid=>"Terhubung ke "+ssid,net_done_disconnect:"Wi-Fi diputuskan",
+net_done_radio_on:"Wi-Fi dinyalakan",net_done_radio_off:"Wi-Fi dimatikan",
+net_open:"Terbuka",net_in_use:"terhubung sekarang",net_refresh:"Muat Ulang",
+net_internet:"Internet",net_gateway_ping:"Ping gateway",net_dns:"DNS",
+net_dns_ok:"Berfungsi",net_dns_bad:"Gagal",net_running:"Berjalan",net_not_running:"Tidak berjalan",
+net_tab_wifi:"Wi-Fi",net_tab_hotspot:"Hotspot",net_hotspot_hint:"Bagikan koneksi server ini sebagai Wi-Fi untuk perangkat lain.",net_choose_wifi:"Hubungkan Wi-Fi",net_rescan:"Pindai Ulang",net_more:"Detail & lainnya",net_password_placeholder:"Kosongkan bila sudah tersimpan",net_password_hint_short:"Password hanya diteruskan ke NetworkManager, tidak disimpan ABAYOS.",net_ap_unavailable:"Hotspot belum dikonfigurasi di server ini.",net_ap_active_note:"Access Point sedang menyala, jadi server tidak bisa bergabung ke Wi-Fi lain. Matikan hotspot di tab Hotspot untuk menghubungkan Wi-Fi.",
+net_ap:"Access Point (AP)",net_ap_hint:"AP Wi-Fi dari server ini untuk perangkat lain. Menyalakannya memutus Wi-Fi client cadangan karena radio yang sama dipakai; LAN kabel tetap jalur utama.",
+net_ap_on:"Nyalakan AP",net_ap_off:"Matikan AP",
+net_warn_ap:"Menyalakan AP akan memutus koneksi Wi-Fi client server (cadangan) selama AP menyala. LAN kabel tidak terpengaruh. Lanjutkan?",
+net_done_ap_on:"AP dinyalakan",net_done_ap_off:"AP dimatikan, Wi-Fi client dipulihkan",net_manual:"Hubungkan SSID tersembunyi/manual",net_manual_hint:"Untuk jaringan yang tidak muncul di daftar pindai.",net_ap_unsaved_warn:"Pengaturan hotspot belum disimpan. Saklar akan memakai pengaturan lama. Lanjutkan tanpa menyimpan?",net_retry:"Coba Lagi",net_summary_error:"ringkasan tidak terbaca",err_net_password:"Gagal terhubung: password salah atau jaringan tidak terjangkau.",err_net_not_found:"Jaringan tidak ditemukan. Periksa nama SSID; jaringan mungkin mati atau di luar jangkauan.",err_net_ap_active:"Hotspot sedang menyala. Matikan hotspot dulu.",err_net_radio_off:"Radio Wi-Fi sedang mati. Nyalakan Wi-Fi dulu.",err_net_node_dead:"Node sedang mati dan tidak bisa diatur sekarang.",err_net_old_agent:"Node menjalankan ABAYOS versi lama. Perbarui agent di node itu.",err_net_ap_missing:"Hotspot belum dikonfigurasi di server ini."});
+Object.assign(I18N.en,{network:"Connectivity",net_loading:"Loading network status…",net_choose_node:"Choose a Node",net_choose_node_hint:"Which node's connection do you want to manage?",net_change_node:"Change node",net_ap_name:"Hotspot name (SSID)",net_ap_security:"Security",net_ap_open:"Open (no password)",net_ap_wpa2:"WPA2 (with password)",net_ap_password:"Hotspot password",net_ap_password_keep:"Leave empty to keep the current one",net_ap_save:"Save Hotspot Settings",net_ap_saved:"Hotspot settings saved",net_ap_restart_warn:"The hotspot is on. Saving will restart it and connected clients will drop briefly. Continue?",net_connect_unverified:ssid=>"Not connected to "+ssid+" yet. Check the password and try again.",net_node_main:"main node",net_node_offline:"Node is offline and cannot be managed right now.",
+net_primary:"Primary route",net_lan:"LAN (wired)",net_wifi:"Wi-Fi",
+net_connected:"Connected",net_disconnected:"Not connected",
+net_ip:"IP address",net_gateway:"Gateway",net_link_speed:"Link speed",
+net_ssid:"SSID",net_signal:"Signal",net_channel:"Channel",
+net_radio_on:"Wi-Fi is on",net_radio_off:"Wi-Fi is off",
+net_turn_on:"Turn Wi-Fi On",net_turn_off:"Turn Wi-Fi Off",
+net_disconnect:"Disconnect Wi-Fi",net_scan:"Scan Wi-Fi Networks",
+net_scanning:"Scanning…",net_scan_empty:"No Wi-Fi networks visible.",
+net_connect:"Connect",net_connecting:"Connecting…",
+net_wifi_password:"Wi-Fi password",net_password_hint:"Leave empty for an open network or one already saved on the server. The password is only passed to NetworkManager, never stored by ABAYOS.",
+net_admin_only:"Network settings are admin only.",
+net_warn_primary_wifi:"Wi-Fi is currently the server's primary route. Disconnecting or turning it off can make the server unreachable until wired LAN is connected. Continue?",
+net_warn_switch:"The server will switch Wi-Fi networks. If you opened ABAYOS over this Wi-Fi, your connection may drop briefly. Continue?",
+net_done_connect:ssid=>"Connected to "+ssid,net_done_disconnect:"Wi-Fi disconnected",
+net_done_radio_on:"Wi-Fi turned on",net_done_radio_off:"Wi-Fi turned off",
+net_open:"Open",net_in_use:"connected now",net_refresh:"Reload",
+net_internet:"Internet",net_gateway_ping:"Gateway ping",net_dns:"DNS",
+net_dns_ok:"Working",net_dns_bad:"Failing",net_running:"Running",net_not_running:"Not running",
+net_tab_wifi:"Wi-Fi",net_tab_hotspot:"Hotspot",net_hotspot_hint:"Share this server's connection as Wi-Fi for other devices.",net_choose_wifi:"Connect to Wi-Fi",net_rescan:"Rescan",net_more:"Details & more",net_password_placeholder:"Leave empty if already saved",net_password_hint_short:"The password is only passed to NetworkManager, never stored by ABAYOS.",net_ap_unavailable:"The hotspot is not configured on this server.",net_ap_active_note:"The access point is on, so the server cannot join another Wi-Fi network. Turn the hotspot off in the Hotspot tab to connect to Wi-Fi.",
+net_ap:"Access Point (AP)",net_ap_hint:"A Wi-Fi access point from this server for other devices. Turning it on disconnects the backup Wi-Fi client because they share one radio; wired LAN stays primary.",
+net_ap_on:"Turn AP On",net_ap_off:"Turn AP Off",
+net_warn_ap:"Turning the AP on will disconnect the server's Wi-Fi client (backup) while the AP is on. Wired LAN is unaffected. Continue?",
+net_done_ap_on:"AP turned on",net_done_ap_off:"AP turned off, Wi-Fi client restored",net_manual:"Connect to a hidden/manual SSID",net_manual_hint:"For networks that do not appear in the scan list.",net_ap_unsaved_warn:"Hotspot settings are not saved yet. The switch will use the old settings. Continue without saving?",net_retry:"Try Again",net_summary_error:"summary unavailable",err_net_password:"Could not connect: wrong password or network unreachable.",err_net_not_found:"Network not found. Check the SSID; it may be off or out of range.",err_net_ap_active:"The hotspot is on. Turn the hotspot off first.",err_net_radio_off:"The Wi-Fi radio is off. Turn Wi-Fi on first.",err_net_node_dead:"The node is offline and cannot be managed right now.",err_net_old_agent:"The node runs an old ABAYOS version. Update its agent.",err_net_ap_missing:"The hotspot is not configured on this server."});
+
 
 // localStorage bisa diblokir browser: semua akses lewat lsGet/lsSet agar
 // script tidak berhenti sebelum init (A17). Preferensi layout dikunci per
@@ -341,6 +390,7 @@ lock:'<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 
 shield:'<path d="M12 3l7 3v5c0 4.5-3 8.5-7 10-4-1.5-7-5.5-7-10V6z"/><path d="m9 12 2 2 4-4"/>',
 phone:'<rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/>',
 alert:'<path d="M12 3 2.5 20h19z"/><path d="M12 10v4M12 17.5h.01"/>',
+chevL:'<path d="m14.5 5-7 7 7 7"/>',
 move:'<path d="M4 7h13"/><path d="m13 3 4 4-4 4"/><path d="M20 17H7"/><path d="m11 13-4 4 4 4"/>'};
 const svgIcon=n=>`<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[n]||""}</svg>`;
 let toastTimer=null;
@@ -355,6 +405,13 @@ function translateErrorText(raw,status){
   const msg=String(raw||"");
   if(lang==="id")return msg||t("err_generic");
   const rules=[
+    [/gagal terhubung.*password salah/i,"err_net_password"],
+    [/jaringan tidak ditemukan/i,"err_net_not_found"],
+    [/hotspot sedang menyala/i,"err_net_ap_active"],
+    [/radio wi-fi sedang mati/i,"err_net_radio_off"],
+    [/sedang mati/i,"err_net_node_dead"],
+    [/versi lama/i,"err_net_old_agent"],
+    [/konfigurasi ap tidak ditemukan/i,"err_net_ap_missing"],
     [/belum login|sesi/i,"err_unauthorized"],[/hanya admin/i,"err_admin_only"],
     [/tidak punya izin/i,"err_forbidden"],
     [/password minimal/i,"err_password_short"],[/password maksimal/i,"err_password_long"],
@@ -563,6 +620,7 @@ async function init(){
   $("nav-users").classList.toggle("hidden",!admin);
   $("nav-nodes").classList.toggle("hidden",!admin);
   $("nav-terminal").classList.toggle("hidden",!admin);
+  $("nav-network").classList.toggle("hidden",!admin);
   $("catalog-refresh").classList.toggle("hidden",!admin);
   $("custom-install-btn").classList.toggle("hidden",!can("install_apps"));
   applySidebar();applySections();
@@ -619,6 +677,7 @@ function showView(view){
   if(view==="users")loadUsers();
   if(view==="nodes")loadNodeManage();
   if(view==="terminal")renderTerminalView();
+  if(view==="network")loadNetwork();
   if(view==="settings")loadSettings();
   if(view==="home"&&canViewDashboard()){loadNodes();scheduleMetrics(0)}
 }
@@ -3674,6 +3733,338 @@ function renderAll(){
   if(fileState)renderFileManager();
   if(usersCache.length)renderUsers();else renderNewPerms();
   if(currentView==="nodes")loadNodeManage();
+  if(currentView==="network"){if(netNodeId&&netStatus)renderNetwork();
+    else if(netNodes)renderNetNodes()}
   if(termBuilt){updateTerminalLabels();renderTerminalScreen(true)}
 }
 init();
+
+
+// ---------- Jaringan (LAN/Wi-Fi, khusus admin) ----------
+// Satu menu, fokus menghubungkan Wi-Fi. Status LAN/Wi-Fi diringkas
+// jadi dua baris; detail teknis, AP, dan aksi jarang dipakai dilipat.
+let netStatus=null,netBusy=false,netTab="wifi",netNetworks=null,netSelected=null,
+    netScanErr="",netFormErr="",netFormMsg="",netConnecting=false,
+    netNodes=null,netNodeId=null,netApForm=null,netSeq=0,netGlobalErr="",
+    netMoreOpen=false,netPassValue="",netManual={ssid:"",password:""};
+function netRow(k,v){return `<div class="row"><span class="k">${esc(k)}</span><span>${esc(v==null||v===""?"-":v)}</span></div>`}
+function netDot(on){return `<span class="net-dot ${on?"on":"off"}" aria-hidden="true"></span>`}
+function netSignalIcon(signal){
+  const bars=signal>=75?4:signal>=50?3:signal>=25?2:1;
+  let paths="";
+  for(let i=0;i<4;i++){const h=5+i*4,x=3+i*5;
+    paths+=`<path d="M${x} 20v-${h}" opacity="${i<bars?1:.25}"/>`}
+  return `<svg class="ic net-signal" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true">${paths}</svg>`;
+}
+async function loadNetwork(resetNode){
+  const body=$("network-body");if(!body)return;
+  if(!me||me.role!=="admin"){body.innerHTML=`<p class="muted">${esc(t("net_admin_only"))}</p>`;return}
+  // Menu dibuka: pilih node dulu, baru atur LAN/Wi-Fi/Hotspot node itu.
+  // Nomor urut mencegah respons lama menimpa pilihan node yang baru.
+  const seq=++netSeq;
+  if(resetNode!==false){netNodeId=null;netStatus=null;netNetworks=null;
+    netSelected=null;netTab="wifi";netFormErr="";netFormMsg="";netApForm=null;
+    netGlobalErr="";netScanErr="";netPassValue=""}
+  const nodeId=netNodeId;
+  body.innerHTML=`<p class="muted">${esc(t("net_loading"))}</p>`;
+  try{
+    if(!nodeId){
+      const d=await api("/api/network/nodes",{timeout:60000});
+      if(seq!==netSeq)return;
+      netNodes=d.nodes||[];renderNetNodes();return;
+    }
+    const st=await api("/api/network?node="+encodeURIComponent(nodeId),
+      {timeout:90000});
+    if(seq!==netSeq||netNodeId!==nodeId)return;
+    netStatus=st;renderNetwork();
+    if(netNetworks===null&&netStatus.wifi_radio&&!(netStatus.ap&&netStatus.ap.active))netScan();
+  }catch(e){
+    if(seq!==netSeq)return;
+    body.innerHTML=`<div class="net-wrap">`
+      +(netNodeId?`<button id="net-back" class="ghost small net-back">${svgIcon("chevL")}${esc(t("net_change_node"))}</button>`:"")
+      +`<p class="err" role="alert">${esc(e.message)}</p>`
+      +`<button id="net-retry" class="ghost small">${esc(t("net_retry"))}</button></div>`;
+    const back=$("net-back");
+    if(back)back.onclick=()=>loadNetwork();
+    $("net-retry").onclick=()=>loadNetwork(netNodeId?false:true);
+  }
+}
+function netNodeSummary(n){
+  if(!n.online)return t("net_node_offline");
+  const sm=n.summary,parts=[];
+  if(n.role==="controller")parts.push(t("net_node_main"));
+  if(sm){
+    if(sm.lan_connected&&sm.lan_ip)parts.push("LAN "+sm.lan_ip);
+    if(sm.ap_active)parts.push(t("net_tab_hotspot")+(sm.ap_ssid?" "+sm.ap_ssid:""));
+    else if(sm.wifi_connected&&sm.wifi_ssid)parts.push("Wi-Fi "+sm.wifi_ssid);
+    else if(sm.wifi_radio===false)parts.push(t("net_radio_off"));
+  }else if(n.address)parts.push(n.address);
+  if(n.summary_error)parts.push(t("net_summary_error"));
+  return parts.join(" · ")||t("online");
+}
+function renderNetNodes(){
+  const body=$("network-body");if(!body)return;
+  let html=`<div class="net-wrap"><div class="net-card net-wifi-card">`
+    +`<div class="net-card-head"><h3>${esc(t("net_choose_node"))}</h3>`
+    +`<button id="net-nodes-refresh" class="ghost small">${svgIcon("update")}${esc(t("net_refresh"))}</button></div>`
+    +`<p class="muted">${esc(t("net_choose_node_hint"))}</p><div class="net-list">`;
+  html+=(netNodes||[]).map(n=>
+    `<button class="net-item" data-net-node="${esc(n.id)}" ${n.online?"":"disabled"}>`
+    +svgIcon("server")
+    +`<span class="net-item-main"><b>${esc(n.name||n.id)}</b>`
+    +`<span class="muted">${esc(netNodeSummary(n))}</span></span>`
+    +`<span class="badge ${n.online?"on":"off"}">${esc(t(n.online?"online":"offline"))}</span>`
+    +`</button>`).join("");
+  html+=`</div></div></div>`;
+  body.innerHTML=html;
+  $("net-nodes-refresh").onclick=()=>loadNetwork();
+  body.querySelectorAll("[data-net-node]").forEach(b=>b.onclick=()=>{
+    netNodeId=b.dataset.netNode;netStatus=null;netNetworks=null;
+    netSelected=null;netTab="wifi";netFormErr="";netFormMsg="";netApForm=null;
+    loadNetwork(false)});
+}
+function renderNetwork(){
+  const body=$("network-body");if(!body||!netStatus)return;
+  const lan=netStatus.lan,wifi=netStatus.wifi,primary=netStatus.primary,
+        radio=netStatus.wifi_radio,ap=netStatus.ap,inet=netStatus.internet;
+  const ipOnly=v=>v?String(v).split("/")[0]:null;
+  const nodeMeta=netStatus.node||(netNodes||[]).find(n=>n.id===netNodeId)||{};
+  let html=`<div class="net-wrap" aria-busy="${netBusy}">`;
+  html+=`<div class="net-detail-head"><button id="net-back" class="ghost small net-back" ${netBusy?"disabled":""}>${svgIcon("chevL")}${esc(t("net_change_node"))}</button>`
+    +`<b>${esc(nodeMeta.name||netNodeId||"")}</b>`
+    +`<button id="net-refresh-top" class="ghost small" ${netBusy?"disabled":""}>${svgIcon("update")}${esc(t("net_refresh"))}</button></div>`
+    +(netGlobalErr?`<p class="err" role="alert">${esc(netGlobalErr)}</p>`:"");
+  // Ringkasan dua baris: LAN lalu Wi-Fi.
+  html+=`<div class="net-summary">`;
+  if(lan)html+=`<div class="net-line">${netDot(lan.connected)}<div class="net-line-main"><b>${esc(t("net_lan"))}</b><span class="muted">${esc(lan.connected?(ipOnly(lan.ip)||t("net_connected")):t("net_disconnected"))}</span></div>`
+    +(primary===lan.device?`<span class="badge on">${esc(t("net_primary"))}</span>`:"")+`</div>`;
+  if(wifi)html+=`<div class="net-line">${netDot(wifi.connected)}<div class="net-line-main"><b>${esc(wifi.ssid||t("net_wifi"))}</b><span class="muted">${esc(wifi.connected?(ipOnly(wifi.ip)||t("net_connected"))+(wifi.signal_dbm!=null?" · "+wifi.signal_dbm+" dBm":""):t(radio?"net_disconnected":"net_radio_off"))}</span></div>`
+    +(primary===wifi.device?`<span class="badge on">${esc(t("net_primary"))}</span>`:"")+`</div>`;
+  html+=`</div>`;
+  // Dua tab di dalam menu yang sama: Wi-Fi dan Hotspot terpisah.
+  html+=`<div class="net-tabs" role="tablist">`
+    +`<button role="tab" id="net-tab-wifi" aria-controls="net-panel" aria-selected="${netTab==="wifi"}" class="net-tab${netTab==="wifi"?" active":""}" data-net-tab="wifi" ${netBusy?"disabled":""}>${esc(t("net_tab_wifi"))}</button>`
+    +`<button role="tab" id="net-tab-hotspot" aria-controls="net-panel" aria-selected="${netTab==="hotspot"}" class="net-tab${netTab==="hotspot"?" active":""}" data-net-tab="hotspot" ${netBusy?"disabled":""}>${esc(t("net_tab_hotspot"))}</button></div>`
+    +`<div id="net-panel" role="tabpanel" aria-labelledby="net-tab-${netTab}">`;
+  if(netTab==="hotspot"){
+    if(!netApForm)netApForm={ssid:(ap&&ap.ssid)||"",
+      security:(ap&&ap.security)||"wpa2",password:""};
+    html+=`<div class="net-card"><div class="net-card-head"><h3>${esc(ap&&ap.ssid?ap.ssid:t("net_tab_hotspot"))}</h3>`
+      +`<span class="badge ${ap&&ap.active?"on":"off"}">${esc(t(ap&&ap.active?"net_running":"net_not_running"))}</span></div>`
+      +`<p class="muted">${esc(t("net_hotspot_hint"))}</p>`
+      +`<p class="muted">${esc(t("net_ap_hint"))}</p>`
+      +(ap&&ap.available?
+        `<div class="net-connect-form net-ap-form">`
+        +`<label for="net-ap-ssid">${esc(t("net_ap_name"))}</label>`
+        +`<input id="net-ap-ssid" type="text" autocomplete="off" value="${esc(netApForm.ssid)}">`
+        +`<label for="net-ap-security">${esc(t("net_ap_security"))}</label>`
+        +`<select id="net-ap-security">`
+        +`<option value="wpa2" ${netApForm.security==="wpa2"?"selected":""}>${esc(t("net_ap_wpa2"))}</option>`
+        +`<option value="open" ${netApForm.security==="open"?"selected":""}>${esc(t("net_ap_open"))}</option></select>`
+        +(netApForm.security==="wpa2"
+          ?`<label for="net-ap-pass">${esc(t("net_ap_password"))}</label>`
+           +`<input id="net-ap-pass" type="password" autocomplete="new-password" maxlength="63" value="${esc(netApForm.password)}" placeholder="${esc(ap.has_password?t("net_ap_password_keep"):"")}">`
+          :"")
+        +(netFormErr?`<p class="err" role="alert">${esc(netFormErr)}</p>`:"")
+        +`<button id="net-ap-save" class="ghost" ${netBusy?"disabled":""}>${esc(t("net_ap_save"))}</button>`
+        +`<button id="net-ap" class="primary" ${netBusy?"disabled":""}>${esc(t(ap.active?"net_ap_off":"net_ap_on"))}</button></div>`
+        :`<p class="muted">${esc(t("net_ap_unavailable"))}</p>`)
+      +`</div></div></div>`;
+    body.innerHTML=html;
+    $("net-back").onclick=()=>loadNetwork();
+    $("net-refresh-top").onclick=()=>loadNetwork(false);
+    body.querySelectorAll("[data-net-tab]").forEach(b=>{b.onclick=()=>{netTab=b.dataset.netTab;renderNetwork()};
+      b.onkeydown=e=>{if(e.key==="ArrowRight"||e.key==="ArrowLeft"){e.preventDefault();
+        netTab=netTab==="wifi"?"hotspot":"wifi";renderNetwork();
+        const el=$("net-tab-"+netTab);if(el)el.focus()}}});
+    const apBtn=$("net-ap");
+    if(apBtn)apBtn.onclick=netApToggle;
+    const ssidEl=$("net-ap-ssid"),secEl=$("net-ap-security"),passEl=$("net-ap-pass");
+    if(ssidEl)ssidEl.oninput=()=>{netApForm.ssid=ssidEl.value};
+    if(secEl)secEl.onchange=()=>{netApForm.security=secEl.value;netApForm.password="";renderNetwork()};
+    if(passEl)passEl.oninput=()=>{netApForm.password=passEl.value};
+    const saveBtn=$("net-ap-save");
+    if(saveBtn)saveBtn.onclick=netApSave;
+    return;
+  }
+  // Fokus utama: daftar Wi-Fi untuk dihubungkan.
+  html+=`<div class="net-card net-wifi-card"><div class="net-card-head"><h3>${esc(t("net_choose_wifi"))}</h3>`
+    +`<button id="net-scan" class="ghost small" ${netBusy||!radio||(ap&&ap.active)?"disabled":""}>${svgIcon("update")}${esc(t(netNetworks===null?"net_scan":"net_rescan"))}</button></div>`;
+  if(ap&&ap.active){
+    html+=`<p class="muted">${esc(t("net_ap_active_note"))}</p>`;
+  }else if(!radio){
+    html+=`<p class="muted">${esc(t("net_radio_off"))}.</p>`
+      +`<button id="net-radio-on" class="primary" ${netBusy?"disabled":""}>${esc(t("net_turn_on"))}</button>`;
+  }else if(netNetworks===null){
+    html+=`<p class="muted">${esc(t("net_scanning"))}</p>`;
+  }else if(!netNetworks.length){
+    if(netScanErr)html+=`<p class="err" role="alert">${esc(netScanErr)}</p>`;
+    html+=`<p class="muted">${esc(t("net_scan_empty"))}</p>`;
+  }else{
+    if(netScanErr)html+=`<p class="err" role="alert">${esc(netScanErr)}</p>`;
+    html+=`<div class="net-list">`+netNetworks.map(n=>{
+      const key=n.ssid+"\n"+(n.security||"");
+      const sel=netSelected===key;
+      let item=`<button class="net-item${sel?" selected":""}" data-ssid="${esc(n.ssid)}" data-key="${esc(key)}" aria-expanded="${sel}" ${netBusy?"disabled":""}>`
+        +netSignalIcon(n.signal)
+        +`<span class="net-item-main"><b>${esc(n.ssid)}</b><span class="muted">${esc(n.in_use?t("net_in_use"):(n.security||t("net_open")))}</span></span>`
+        +(n.in_use?svgIcon("check"):n.security?svgIcon("lock"):"")
+        +`</button>`;
+      if(sel){
+        item+=`<div class="net-connect-form">`
+          +(n.security?`<label for="net-pass">${esc(t("net_wifi_password"))}</label>`
+            +`<input id="net-pass" type="password" autocomplete="new-password" maxlength="64" value="${esc(netPassValue)}" placeholder="${esc(t("net_password_placeholder"))}">`
+            +`<p class="muted net-hint">${esc(t("net_password_hint_short"))}</p>`:"")
+          +(netFormErr?`<p class="err" role="alert">${esc(netFormErr)}</p>`:"")
+          +(netFormMsg?`<p class="net-msg" role="status">${esc(netFormMsg)}</p>`:"")
+          +`<button id="net-connect" class="primary" ${netBusy?"disabled":""}>${esc(t(netConnecting?"net_connecting":"net_connect"))}</button></div>`;
+      }
+      return item}).join("")+`</div>`;
+  }
+  html+=`</div>`;
+  if(radio&&!(ap&&ap.active)){
+    html+=`<details class="net-more" ${netManual.ssid?"open":""}><summary>${esc(t("net_manual"))}</summary>`
+      +`<div class="net-connect-form net-ap-form"><p class="muted net-hint">${esc(t("net_manual_hint"))}</p>`
+      +`<label for="net-manual-ssid">${esc(t("net_ssid"))}</label>`
+      +`<input id="net-manual-ssid" type="text" autocomplete="off" value="${esc(netManual.ssid)}">`
+      +`<label for="net-manual-pass">${esc(t("net_wifi_password"))}</label>`
+      +`<input id="net-manual-pass" type="password" autocomplete="new-password" maxlength="64" value="${esc(netManual.password)}" placeholder="${esc(t("net_password_placeholder"))}">`
+      +(netFormErr?`<p class="err" role="alert">${esc(netFormErr)}</p>`:"")
+      +`<button id="net-manual-connect" class="primary" ${netBusy?"disabled":""}>${esc(t(netConnecting?"net_connecting":"net_connect"))}</button></div></details>`;
+  }
+  // Sisanya dilipat: detail teknis, AP, aksi jarang dipakai.
+  html+=`<details class="net-more" id="net-more" ${netMoreOpen?"open":""}><summary>${esc(t("net_more"))}</summary><div class="net-rows">`;
+  if(lan){html+=netRow(t("net_lan")+" · "+t("device"),lan.device)
+    +netRow(t("net_gateway"),lan.gateway)
+    +netRow(t("net_link_speed"),lan.speed_mbps?lan.speed_mbps+" Mbps":null);}
+  if(wifi){html+=netRow(t("net_wifi")+" · "+t("device"),wifi.device)
+    +netRow(t("net_channel"),wifi.channel);}
+  if(inet)html+=netRow(t("net_gateway_ping"),inet.gateway_ping_ms!=null?inet.gateway_ping_ms+" ms":null)
+    +netRow(t("net_dns"),inet.dns_ok==null?null:t(inet.dns_ok?"net_dns_ok":"net_dns_bad"));
+  html+=`</div><div class="net-more-actions">`;
+  if(wifi&&wifi.connected)html+=`<button id="net-disconnect" class="ghost small" ${netBusy?"disabled":""}>${esc(t("net_disconnect"))}</button>`;
+  if(radio)html+=`<button id="net-radio-off" class="ghost small" ${netBusy?"disabled":""}>${esc(t("net_turn_off"))}</button>`;
+  html+=`<button id="net-refresh" class="ghost small" ${netBusy?"disabled":""}>${esc(t("net_refresh"))}</button></div></details></div></div>`;
+  body.innerHTML=html;
+  $("net-back").onclick=()=>loadNetwork();
+  $("net-refresh-top").onclick=()=>{netNetworks=null;netSelected=null;loadNetwork(false)};
+  const more=$("net-more");if(more)more.ontoggle=()=>{netMoreOpen=more.open};
+  const scanBtn=$("net-scan");if(scanBtn)scanBtn.onclick=netScan;
+  body.querySelectorAll(".net-item").forEach(b=>b.onclick=()=>{
+    const key=b.dataset.key;
+    netSelected=netSelected===key?null:key;netFormErr="";netFormMsg="";netPassValue="";
+    renderNetwork();
+    const pass=$("net-pass");if(pass)pass.focus()});
+  const pass=$("net-pass");
+  if(pass){pass.oninput=()=>{netPassValue=pass.value};
+    pass.onkeydown=e=>{if(e.key==="Enter")netConnect()}}
+  const conn=$("net-connect");if(conn)conn.onclick=()=>netConnect();
+  const manSsid=$("net-manual-ssid"),manPass=$("net-manual-pass");
+  if(manSsid)manSsid.oninput=()=>{netManual.ssid=manSsid.value};
+  if(manPass){manPass.oninput=()=>{netManual.password=manPass.value};
+    manPass.onkeydown=e=>{if(e.key==="Enter")netConnect(netManual.ssid,netManual.password)}}
+  const manConn=$("net-manual-connect");
+  if(manConn)manConn.onclick=()=>netConnect(netManual.ssid,netManual.password);
+  $("net-refresh").onclick=()=>{netNetworks=null;netSelected=null;loadNetwork(false)};
+  const radioOn=$("net-radio-on");
+  if(radioOn)radioOn.onclick=()=>netRadio(true);
+  const radioOff=$("net-radio-off");
+  if(radioOff)radioOff.onclick=()=>netRadio(false);
+  const disc=$("net-disconnect");
+  if(disc)disc.onclick=()=>netAction(async()=>{
+    if(wifiPrimary()&&!confirm(t("net_warn_primary_wifi")))return false;
+    const d=await api("/api/network/wifi/disconnect",{method:"POST",timeout:120000,
+      body:JSON.stringify({node:netNodeId})});
+    netStatus=d.status;netSelected=null;netPassValue="";
+    if(netNetworks)netNetworks.forEach(n=>n.in_use=false);
+    toast(t("net_done_disconnect"));return true});
+  body.querySelectorAll("[data-net-tab]").forEach(b=>{b.onclick=()=>{
+    netTab=b.dataset.netTab;renderNetwork();
+    if(netTab==="wifi"&&netNetworks===null&&netStatus.wifi_radio&&!(netStatus.ap&&netStatus.ap.active))netScan()};
+    b.onkeydown=e=>{if(e.key==="ArrowRight"||e.key==="ArrowLeft"){e.preventDefault();
+      netTab=netTab==="wifi"?"hotspot":"wifi";renderNetwork();
+      const el=$("net-tab-"+netTab);if(el)el.focus()}}});
+}
+function netApSave(){
+  netAction(async()=>{
+    if(netStatus.ap&&netStatus.ap.active&&!confirm(t("net_ap_restart_warn")))return false;
+    const d=await api("/api/network/ap/config",{method:"POST",timeout:150000,
+      body:JSON.stringify({node:netNodeId,ssid:netApForm.ssid,
+        security:netApForm.security,password:netApForm.password||""})});
+    netStatus=d.status;netApForm=null;netFormErr="";
+    toast(t("net_ap_saved"));return true},"form");
+}
+function netApToggle(){
+  netAction(async()=>{
+    const apNow=netStatus.ap;
+    const dirty=netApForm&&(netApForm.ssid!==(apNow.ssid||"")
+      ||netApForm.security!==(apNow.security||"wpa2")||netApForm.password);
+    if(dirty&&!confirm(t("net_ap_unsaved_warn")))return false;
+    if(!apNow.active&&!confirm(t("net_warn_ap")))return false;
+    const d=await api("/api/network/ap",{method:"POST",timeout:120000,
+      body:JSON.stringify({node:netNodeId,enabled:!apNow.active})});
+    netStatus=d.status;netNetworks=null;netSelected=null;netApForm=null;
+    toast(t(apNow.active?"net_done_ap_off":"net_done_ap_on"));
+    if(apNow.active){const nid=netNodeId;setTimeout(()=>{if(currentView==="network"&&netNodeId===nid&&netTab==="wifi"&&netStatus&&netStatus.wifi_radio&&!(netStatus.ap&&netStatus.ap.active)&&!netBusy)netScan()},3000)}
+    return true});
+}
+function wifiPrimary(){return !!(netStatus&&netStatus.wifi&&netStatus.primary===netStatus.wifi.device)}
+async function netAction(fn,errTarget){
+  if(netBusy)return;netBusy=true;netGlobalErr="";
+  if(errTarget==="form")netFormErr="";
+  const nodeId=netNodeId,focusId=document.activeElement&&document.activeElement.id;
+  renderNetwork();
+  try{const done=await fn();
+    if(netNodeId!==nodeId)return;
+    if(done!==false)renderNetwork()}
+  catch(e){if(netNodeId!==nodeId)return;
+    if(errTarget==="form")netFormErr=e.message;else netGlobalErr=e.message;
+    netFormMsg="";renderNetwork();toast(e.message)}
+  finally{netBusy=false;netConnecting=false;
+    if(netNodeId===nodeId&&currentView==="network"){renderNetwork();
+      if(focusId){const el=$(focusId);if(el)el.focus()}}}
+}
+async function netRadio(enabled){
+  await netAction(async()=>{
+    if(!enabled&&wifiPrimary()&&!confirm(t("net_warn_primary_wifi")))return false;
+    const d=await api("/api/network/wifi/radio",{method:"POST",timeout:90000,
+      body:JSON.stringify({node:netNodeId,enabled})});
+    netStatus=d.status;netNetworks=null;netSelected=null;
+    toast(t(enabled?"net_done_radio_on":"net_done_radio_off"));
+    if(enabled){const nid=netNodeId;setTimeout(()=>{if(currentView==="network"&&netNodeId===nid&&netTab==="wifi"&&netStatus&&netStatus.wifi_radio&&!(netStatus.ap&&netStatus.ap.active)&&!netBusy)netScan()},1500)}
+    return true});
+}
+async function netScan(){
+  if(netBusy)return;netBusy=true;netScanErr="";
+  const nodeId=netNodeId;renderNetwork();
+  try{
+    const d=await api("/api/network/wifi/scan",{method:"POST",timeout:150000,
+      body:JSON.stringify({node:nodeId})});
+    if(netNodeId!==nodeId)return;
+    netNetworks=d.networks||[];
+  }catch(e){if(netNodeId!==nodeId)return;
+    if(netNetworks===null)netNetworks=[];
+    netScanErr=e.message}
+  finally{netBusy=false;
+    if(netNodeId===nodeId&&currentView==="network")renderNetwork()}
+}
+async function netConnect(ssidArg,passArg){
+  const ssid=ssidArg!=null?ssidArg:(netSelected?netSelected.split("\n")[0]:null);
+  if(!ssid||!String(ssid).trim()){netFormErr=t("net_manual_hint");renderNetwork();return}
+  const passEl=$("net-pass"),pass=passArg!=null?passArg:(passEl?passEl.value:"");
+  const current=netStatus&&netStatus.wifi&&netStatus.wifi.ssid;
+  if(current&&current!==ssid&&!confirm(t("net_warn_switch")))return;
+  netConnecting=true;netFormErr="";netFormMsg=t("net_connecting");
+  await netAction(async()=>{
+    const d=await api("/api/network/wifi/connect",{method:"POST",timeout:330000,
+      body:JSON.stringify({node:netNodeId,ssid,password:pass})});
+    // Jangan optimistis: hanya tandai terhubung bila status dari
+    // server membuktikan SSID aktif sama dan IP sudah didapat.
+    const wifi=d.status&&d.status.wifi;
+    netStatus=d.status;
+    if(!wifi||!wifi.connected||wifi.ssid!==ssid||!wifi.ip)
+      throw new Error(t("net_connect_unverified")(ssid));
+    netSelected=null;netFormMsg="";netPassValue="";netManual={ssid:"",password:""};
+    if(netNetworks)netNetworks.forEach(n=>n.in_use=n.ssid===ssid);
+    toast(t("net_done_connect")(ssid));return true},"form");
+}
