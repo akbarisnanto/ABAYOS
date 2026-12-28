@@ -41,7 +41,7 @@ need=""
 command -v python3 >/dev/null 2>&1 || need="$need python3"
 python3 -c 'import yaml' >/dev/null 2>&1 || need="$need python3-yaml"
 command -v docker >/dev/null 2>&1 || need="$need docker.io"
-docker compose version >/dev/null 2>&1 || need="$need docker-compose-v2"
+command -v apparmor_parser >/dev/null 2>&1 || need="$need apparmor"
 command -v openssl >/dev/null 2>&1 || need="$need openssl"
 command -v smartctl >/dev/null 2>&1 || need="$need smartmontools"
 # Automount USB: NTFS + exFAT agar flashdisk/HDD user langsung muncul.
@@ -55,6 +55,26 @@ if [ -n "$need" ]; then
   DEBIAN_FRONTEND=noninteractive apt-get install -y $need || \
     die "Gagal memasang dependensi. Periksa koneksi apt, lalu jalankan lagi."
 fi
+# Docker Compose v2: paket docker-compose-v2 tidak ada di Debian lama
+# (bullseye), jadi fallback ke binary plugin resmi.
+if ! docker compose version >/dev/null 2>&1; then
+  DEBIAN_FRONTEND=noninteractive apt-get install -y docker-compose-v2 >/dev/null 2>&1 || true
+fi
+if ! docker compose version >/dev/null 2>&1; then
+  case "$(uname -m)" in
+    aarch64|arm64) compose_arch=aarch64 ;;
+    x86_64|amd64) compose_arch=x86_64 ;;
+    *) compose_arch="" ;;
+  esac
+  if [ -n "$compose_arch" ]; then
+    mkdir -p /usr/local/lib/docker/cli-plugins
+    curl -fsSL "https://github.com/docker/compose/releases/download/v2.29.7/docker-compose-linux-$compose_arch" \
+      -o /usr/local/lib/docker/cli-plugins/docker-compose && \
+      chmod +x /usr/local/lib/docker/cli-plugins/docker-compose || true
+  fi
+fi
+docker compose version >/dev/null 2>&1 || \
+  say "Peringatan: Docker Compose v2 belum tersedia; install aplikasi akan gagal sampai terpasang."
 systemctl enable --now docker >/dev/null 2>&1 || true
 docker info >/dev/null 2>&1 || say "Peringatan: Docker belum menjawab; ABAYOS tetap dipasang, periksa 'systemctl status docker'."
 

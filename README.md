@@ -14,11 +14,12 @@ tens of megabytes of RAM.
 ![ABAYOS dashboard](docs/screenshot.png)
 
 > **Project status.** ABAYOS is young software. It is developed and
-> tested primarily on a single Armbian STB (Amlogic S905X, ~1.9 GB RAM).
-> Cross-node operations are tested with a loopback agent; a cluster of
-> two physical STBs has **not** been verified yet. Keep backups of
-> anything important, and read [Security](#security) before exposing
-> ABAYOS beyond your home network.
+> tested on Armbian STBs (Amlogic S905X, ~1.9 GB RAM). A two-node
+> cluster of physical STBs is verified: pairing, live metrics, app
+> install on the second node, cross-node file copy, and per-node
+> Connectivity status. Keep backups of anything important, and read
+> [Security](#security) before exposing ABAYOS beyond your home
+> network.
 
 ## Contents
 
@@ -227,6 +228,30 @@ port, so no port forwarding is needed on the node. Keep every node on
 the same ABAYOS version as the controller; cross-node features refuse
 mismatched versions with a clear message rather than failing silently.
 
+### Node storage: eMMC system, SD card for apps
+
+On boxes with small internal eMMC (around 8 GB), a proven layout is:
+Armbian and the ABAYOS package on eMMC, and an ext4 SD card as the
+app storage. ABAYOS expects app data under `/DATA` (or `/media`), so
+mount the card and bind it there, and point Docker's data root at the
+card so images do not fill the eMMC:
+
+```sh
+# SD card already formatted ext4 and mounted at /data (fstab, nofail)
+sudo mkdir -p /data/AppData /data/docker /DATA
+sudo mount --bind /data /DATA
+echo "/data /DATA none bind,nofail 0 0" | sudo tee -a /etc/fstab
+printf '{"data-root":"/data/docker"}\n' | sudo tee /etc/docker/daemon.json
+sudo systemctl restart docker
+docker info --format '{{.DockerRootDir}}'   # expect /data/docker
+```
+
+Note that these boxes boot from SD card first when the card contains a
+bootable system; a plain ext4 data card has no boot partition, so the
+box keeps booting from eMMC. NTFS/FAT cards can hold plain files but
+cannot host Docker data (no Unix permissions or overlay support) —
+format app-storage cards ext4.
+
 ## Connectivity
 
 Admins can manage each node's network from the Connectivity menu in
@@ -407,6 +432,15 @@ without a filesystem are not automounted. Check `lsblk -f` to confirm
 the disk and filesystem are detected, and that the filesystem is one of
 the supported types listed under Features.
 
+**Containers fail to start with an AppArmor error.** On minimal
+Armbian images the `apparmor` package may be missing while the kernel
+has AppArmor enabled, so Docker cannot load its default profile
+(`apparmor_parser: executable file not found`). Install it with
+`sudo apt-get install -y apparmor`, then retry. The installer now
+includes it. On older Debian releases without a `docker-compose-v2`
+package, the installer falls back to the official Compose plugin
+binary.
+
 **Forgot the admin password.** There is no email reset. Another admin
 can reset it under Users. Otherwise restore from a backup, or start
 over with `sudo ./uninstall.sh --purge` and a fresh install — this
@@ -416,8 +450,10 @@ deletes accounts and settings, but not your Docker apps or their data.
 
 - Developed and tested mainly on one Armbian STB (Amlogic S905X,
   ~1.9 GB RAM). Other boards and distros are untested.
-- Cross-node app move and file copy are verified with a loopback agent,
-  **not yet between two physical STBs**.
+- Cross-node pairing, metrics, app install, file copy, and Connectivity
+  status are verified between two physical STBs. App move between
+  physical nodes is verified with a loopback agent and not yet
+  re-verified end to end on hardware.
 - App updates require public registries; private registries are not
   supported yet.
 - Pre-existing (legacy) apps can be managed (start/stop/logs/uninstall), but
