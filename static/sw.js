@@ -3,7 +3,7 @@
 // saat jaringan putus sebentar. API dan data sensitif TIDAK PERNAH
 // di-cache: semua /api/* selalu langsung ke jaringan.
 // Naikkan versi cache ini setiap rilis agar shell lama dibersihkan.
-const CACHE = "abayos-shell-v0.8.6";
+const CACHE = "abayos-shell-v0.8.7";
 const SHELL = [
   "/",
   "/static/app.js",

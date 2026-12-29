@@ -16,7 +16,7 @@ installed_badge:"Terpasang",install_another:"Install Salinan Lain",install_faile
 already_installed:(name,node,port)=>name+" sudah terpasang di "+node+(port?" (port "+port+")":"")+". Tidak perlu install lagi; buka dari Aplikasi Terpasang.",
 already_installed_stopped:name=>name+" sudah terpasang tapi sedang berhenti. Nyalakan dari Aplikasi Terpasang di beranda.",
 install_another_warn:"Aplikasi ini sudah terpasang. Install salinan lain akan membuat container kedua dengan port berbeda.",
-confirm_uninstall:"Uninstall aplikasi ini?",uninstall_warn:(name,n)=>"Ini menghapus "+n+" container aplikasi \""+name+"\" dari node ini. Tindakan ini tidak bisa dibatalkan.",uninstall_delete_data:path=>"Hapus juga data di "+path,uninstall_keep_data:"Data aplikasi disimpan (folder data tidak teridentifikasi aman untuk dihapus otomatis).",uninstall_done:"Uninstall selesai",uninstalling:"Meng-uninstall…",main_node:"node utama",hours:"jam",system_disk:"Sistem (SD/eMMC)",data_disk:"Data",hdd_usb:"HDD USB",username:"Nama pengguna",password:"Kata sandi",user_role:"Pengguna",admin_role:"Admin",invite_hint:"Di STB baru jalankan:",
+confirm_uninstall:"Uninstall aplikasi ini?",uninstall_warn:(name,n)=>"Ini menghapus "+n+" container aplikasi \""+name+"\" dari node ini. Tindakan ini tidak bisa dibatalkan.",uninstall_delete_data:path=>"Hapus juga data di "+path,uninstall_keep_data:"Data aplikasi disimpan (folder data tidak teridentifikasi aman untuk dihapus otomatis).",uninstall_done:"Uninstall selesai",uninstalling:"Meng-uninstall…",main_node:"node utama",hours:"jam",system_disk:"Sistem (SD/eMMC)",sd_card:"SD card",data_disk:"Data",hdd_usb:"HDD USB",username:"Nama pengguna",password:"Kata sandi",user_role:"Pengguna",admin_role:"Admin",invite_hint:"Di STB baru jalankan:",
 perm_view_dashboard:"Lihat dashboard",perm_manage_apps:"Start/stop/restart aplikasi",perm_install_apps:"Install/hapus aplikasi",
 perm_view_logs:"Lihat log",role:"Peran",delete:"Hapus",save:"Simpan",no_apps:"Belum ada aplikasi",
 catalog_info:n=>n+" aplikasi ARM64 dari katalog CasaOS",loading_catalog:"Memuat katalog aplikasi…",catalog_failed:"Katalog gagal dimuat. Ketuk untuk coba lagi.",temp:"Suhu",uptime:"Uptime",days:"hari",
@@ -114,7 +114,7 @@ installed_badge:"Installed",install_another:"Install Another Copy",install_faile
 already_installed:(name,node,port)=>name+" is already installed on "+node+(port?" (port "+port+")":"")+". No need to install again; open it from Installed Apps.",
 already_installed_stopped:name=>name+" is already installed but stopped. Start it from Installed Apps on the home page.",
 install_another_warn:"This app is already installed. Installing another copy creates a second container on a different port.",
-confirm_uninstall:"Uninstall this app?",uninstall_warn:(name,n)=>"This deletes the "+n+" container(s) of \""+name+"\" from this node. This cannot be undone.",uninstall_delete_data:path=>"Also delete data in "+path,uninstall_keep_data:"App data is kept (its data folder could not be identified as safe to delete automatically).",uninstall_done:"Uninstall done",uninstalling:"Uninstalling…",main_node:"main node",hours:"h",system_disk:"System (SD/eMMC)",data_disk:"Data",hdd_usb:"USB HDD",username:"Username",password:"Password",user_role:"User",admin_role:"Admin",invite_hint:"On the new STB run:",
+confirm_uninstall:"Uninstall this app?",uninstall_warn:(name,n)=>"This deletes the "+n+" container(s) of \""+name+"\" from this node. This cannot be undone.",uninstall_delete_data:path=>"Also delete data in "+path,uninstall_keep_data:"App data is kept (its data folder could not be identified as safe to delete automatically).",uninstall_done:"Uninstall done",uninstalling:"Uninstalling…",main_node:"main node",hours:"h",system_disk:"System (SD/eMMC)",sd_card:"SD card",data_disk:"Data",hdd_usb:"USB HDD",username:"Username",password:"Password",user_role:"User",admin_role:"Admin",invite_hint:"On the new STB run:",
 perm_view_dashboard:"View dashboard",perm_manage_apps:"Start/stop/restart apps",perm_install_apps:"Install/remove apps",
 perm_view_logs:"View logs",role:"Role",delete:"Delete",save:"Save",no_apps:"No apps yet",
 catalog_info:n=>n+" ARM64 apps from the CasaOS catalog",loading_catalog:"Loading app catalog…",catalog_failed:"Catalog failed to load. Tap to retry.",temp:"Temp",uptime:"Uptime",days:"days",
@@ -995,7 +995,7 @@ function renderNodes(){
     ].map(c=>`<span class="stat-item"><small>${esc(c[0])}</small> <b>${esc(c[1])}</b></span>`)
       .join('<span class="stat-sep" aria-hidden="true">·</span>');
     const disks=(m.disks||[]).map((d,i)=>{
-      const title=d.kind==="system"?t("system_disk"):(d.fs_label||d.model||d.label||t("storage"));
+      const title=d.kind==="system"?t("system_disk"):d.kind==="sdcard"?(t("sd_card")+(d.fs_label?" ("+d.fs_label+")":"")):(d.fs_label||d.model||d.label||t("storage"));
       const pct=d.total?Math.min(100,d.used/d.total*100):0;
       return `<button type="button" class="disk-row" title="${t("disk_detail")}"
           data-act="disk-detail" data-node="${esc(n.id)}"

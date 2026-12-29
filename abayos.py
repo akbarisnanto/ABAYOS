@@ -19,7 +19,7 @@ STATE_FILE = os.path.join(DATA_DIR, "state.json")
 CATALOG_FILE = os.path.join(DATA_DIR, "catalog.json")
 APPS_DIR = os.environ.get("ABAYOS_APPS", "/DATA/AppData/abayos")
 CATALOG_URL = "https://cdn.jsdelivr.net/gh/IceWhaleTech/CasaOS-AppStore@gh-pages/index.json"
-VERSION = "0.8.6"
+VERSION = "0.8.7"
 PERMISSIONS = ["view_dashboard", "manage_apps", "install_apps", "view_logs"]
 # Zona waktu hanya untuk tampilan ABAYOS (jam header); zona waktu sistem
 # server tidak pernah diubah dari UI.
@@ -1912,8 +1912,12 @@ def fs_info(dev):
     return info
 
 def disk_info():
-    """Disk nyata node: root + mount /media & /mnt, satu entri per filesystem.
+    """Disk nyata node: root + mount data eksternal, satu entri per filesystem.
 
+    Kandidat: root, /data dan /DATA (penyimpanan eksternal seperti SD
+    card node kedua; bind mount keduanya filesystem yang sama sehingga
+    dedup st_dev menyisakan satu entri), lalu mount /media & /mnt.
+    /DATA yang hanya folder di filesystem root ikut ter-dedup.
     Automount USB di /media/abayos selalu ditampilkan walau kecil
     (flashdisk), mount lain di bawah 2 GB dilewati (partisi boot dsb.).
     """
@@ -1925,8 +1929,9 @@ def disk_info():
                 if len(parts) >= 2:
                     mounts[parts[1].replace("\\040", " ")] = parts[0]
     except Exception: pass
-    candidates = ["/"] + sorted(p for p in mounts
-                                 if p.startswith("/media/") or p.startswith("/mnt/"))
+    candidates = ["/"] + [p for p in ("/data", "/DATA") if p in mounts] \
+        + sorted(p for p in mounts
+                 if p.startswith("/media/") or p.startswith("/mnt/"))
     disks, seen = [], set()
     for path in candidates:
         try:
@@ -1946,9 +1951,13 @@ def disk_info():
         model = _read_sys("/sys/class/block/%s/device/model" % parent) if parent else ""
         if not model and parent.startswith("mmcblk"):
             model = _read_sys("/sys/block/%s/device/name" % parent)
-        kind = "system" if path == "/" else ("usb" if parent.startswith("sd") else "disk")
+        mmc_type = _read_sys("/sys/block/%s/device/type" % parent) if parent else ""
+        kind = ("system" if path == "/"
+                else "usb" if parent.startswith("sd")
+                else "sdcard" if mmc_type == "SD" else "disk")
         info = fs_info(dev) if kind != "system" else {}
         label = ("Sistem (SD/eMMC)" if kind == "system"
+                 else "SD card" if kind == "sdcard"
                  else info.get("fs_label") or model
                  or ("HDD USB" if kind == "usb" else os.path.basename(path)))
         disk = {"path": path, "label": label, "model": model, "kind": kind, "device": dev,
