@@ -205,12 +205,17 @@ dependencies (and a controller GUI you can disable afterwards with
 `sudo systemctl disable --now abayos` if the box should only be a node).
 
 1. In ABAYOS, as admin, open **Nodes → Create Pairing Code**.
-2. On the new box, from the ABAYOS folder, run the agent once:
+2. On the new box, with ABAYOS installed at `/opt/abayos`, run the agent once:
 
    ```sh
-   python3 abayos.py --agent --controller http://<main-node-IP> --code CODE
+   python3 /opt/abayos/abayos.py --agent --controller http://<main-node-IP> --code CODE
    # add :PORT if the controller is not on port 80
    ```
+
+> A node that is already registered but rejected with `401 Unauthorized`
+> (for example after the controller lost its state in a power cut): create a
+> new pairing code and run the command above on that node again. Passing
+> `--code` re-pairs the node and ignores its old token.
 
 3. Back in **Nodes**, approve the pending node. The agent receives its
    token automatically and the node appears on the dashboard.

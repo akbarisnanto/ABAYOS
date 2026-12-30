@@ -6,7 +6,7 @@ online:"Online",offline:"Mati / Offline",running:"Jalan",stopped:"Berhenti",part
 detail:"Detail",components:"Komponen",containers:n=>n+" container",main_container:"utama",more:"Menu aplikasi",
 restart:"Restart",logs:"Log",install:"Install",uninstall:"Uninstall",search:"Cari aplikasi…",refresh_catalog:"Perbarui Katalog",
 add_user:"Tambah Pengguna",add_node:"Tambah Node Baru",pending:"Menunggu Persetujuan",approve:"Setujui",reject:"Tolak",
-add_node_hint:"Di STB baru, jalankan agent ABAYOS dengan kode pairing di bawah, lalu setujui di sini. Kode berlaku 15 menit.",
+add_node_hint:"Di STB baru, jalankan agent ABAYOS dengan kode pairing di bawah, lalu setujui di sini. Kode berlaku 15 menit. Memberi kode pada node yang sudah terdaftar berarti pairing ulang.",
 make_code:"Buat Kode Pairing",new_folder:"Folder Baru",up:"Naik",cpu:"CPU",ram:"RAM",storage:"Penyimpanan",
 install_title:"Install",node_auto:"Otomatis (node paling lega)",node_manual:"Pilih node sendiri",
 storage_auto:"Otomatis (folder ABAYOS)",storage_manual:"Folder sendiri",storage_path:"Path folder data (di /DATA atau /media)",
@@ -104,7 +104,7 @@ online:"Online",offline:"Offline",running:"Running",stopped:"Stopped",partial:"P
 detail:"Details",components:"Components",containers:n=>n+" containers",main_container:"main",more:"App menu",
 restart:"Restart",logs:"Logs",install:"Install",uninstall:"Uninstall",search:"Search apps…",refresh_catalog:"Refresh Catalog",
 add_user:"Add User",add_node:"Add New Node",pending:"Waiting for Approval",approve:"Approve",reject:"Reject",
-add_node_hint:"On the new STB, run the ABAYOS agent with the pairing code below, then approve it here. Code is valid for 15 minutes.",
+add_node_hint:"On the new STB, run the ABAYOS agent with the pairing code below, then approve it here. Code is valid for 15 minutes. Giving a code to an already registered node re-pairs it.",
 make_code:"Create Pairing Code",new_folder:"New Folder",up:"Up",cpu:"CPU",ram:"RAM",storage:"Storage",
 install_title:"Install",node_auto:"Automatic (freest node)",node_manual:"Choose node myself",
 storage_auto:"Automatic (ABAYOS folder)",storage_manual:"Custom folder",storage_path:"Data folder path (under /DATA or /media)",
@@ -3059,7 +3059,7 @@ $("add-user").onclick=async()=>{
 $("invite-btn").onclick=async()=>{
   try{const d=await api("/api/nodes/invite",{method:"POST"});
     $("invite-box").innerHTML=`<div class="code-big">${esc(d.code)}</div>
-    <p class="muted">${t("invite_hint")} <code>python3 abayos.py --agent --controller http://${location.host} --code ${esc(d.code)}</code></p>`;
+    <p class="muted">${t("invite_hint")} <code>python3 /opt/abayos/abayos.py --agent --controller http://${location.host} --code ${esc(d.code)}</code></p>`;
   }catch(e){toast(e.message)}};
 async function loadNodeManage(){
   try{

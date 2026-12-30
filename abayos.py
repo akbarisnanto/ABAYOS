@@ -19,7 +19,7 @@ STATE_FILE = os.path.join(DATA_DIR, "state.json")
 CATALOG_FILE = os.path.join(DATA_DIR, "catalog.json")
 APPS_DIR = os.environ.get("ABAYOS_APPS", "/DATA/AppData/abayos")
 CATALOG_URL = "https://cdn.jsdelivr.net/gh/IceWhaleTech/CasaOS-AppStore@gh-pages/index.json"
-VERSION = "0.8.7"
+VERSION = "0.8.8"
 PERMISSIONS = ["view_dashboard", "manage_apps", "install_apps", "view_logs"]
 # Zona waktu hanya untuk tampilan ABAYOS (jam header); zona waktu sistem
 # server tidak pernah diubah dari UI.
@@ -109,21 +109,35 @@ def ensure_dirs():
 
 def load_state():
     ensure_dirs()
-    if os.path.exists(STATE_FILE):
-        try:
-            with open(STATE_FILE) as f: return json.load(f)
-        except Exception: pass
+    # State utama bisa rusak bila listrik mati di tengah penulisan;
+    # jatuh ke salinan cadangan terakhir, jangan mulai dari kosong.
+    for path in (STATE_FILE, STATE_FILE + ".bak"):
+        if os.path.exists(path):
+            try:
+                with open(path) as f: return json.load(f)
+            except Exception: pass
     return {"users": {}, "sessions": {}, "nodes": {}, "invites": {}, "pending_agents": {}, "commands": {}}
 
 def save_state(st):
     ensure_dirs()
     tmp = STATE_FILE + ".tmp"
-    with open(tmp, "w") as f: json.dump(st, f)
+    with open(tmp, "w") as f:
+        json.dump(st, f); f.flush(); os.fsync(f.fileno())
     os.replace(tmp, STATE_FILE)
     try: os.chmod(STATE_FILE, 0o600)
     except OSError: pass
+    # fsync folder + salinan cadangan agar state selamat dari mati listrik
+    try:
+        fd = os.open(DATA_DIR, os.O_DIRECTORY)
+        try: os.fsync(fd)
+        finally: os.close(fd)
+        with open(STATE_FILE, "rb") as src, open(STATE_FILE + ".bak", "wb") as dst:
+            dst.write(src.read()); dst.flush(); os.fsync(dst.fileno())
+        os.chmod(STATE_FILE + ".bak", 0o600)
+    except OSError: pass
 
 STATE = load_state()
+_LAST_HB_SAVE = 0
 
 # ---------- pengaturan ----------
 def global_settings():
@@ -8364,7 +8378,12 @@ class Handler(BaseHTTPRequestHandler):
                 node.update(last_seen=now(), metrics=metrics_data,
                             address=self.client_ip())
                 if apps_data is not None: node["apps"] = apps_data
-                save_state(STATE)
+                # Heartbeat tiap 2 dtk tidak perlu menulis state tiap kali;
+                # cukup sekali semenit agar flash tidak aus dan jendela
+                # rusak saat mati listrik kecil.
+                global _LAST_HB_SAVE
+                if now() - _LAST_HB_SAVE >= 60:
+                    _LAST_HB_SAVE = now(); save_state(STATE)
             return self.send_json({"ok": True})
         m = re.match(r'^/api/agent/commands/([^/]+)/result$', path)
         if m:
@@ -8750,6 +8769,11 @@ def run_agent(controller, code=None, name=None):
     ensure_dirs()
     cfg_file = os.path.join(DATA_DIR, "agent.json")
     cfg = json.load(open(cfg_file)) if os.path.exists(cfg_file) else {}
+    if code and cfg.get("token"):
+        # Kode pairing eksplisit = pairing ulang; token lama diabaikan
+        # (mis. state controller hilang dan token lama ditolak 401).
+        print("Kode pairing diberikan: pairing ulang, token lama diabaikan.")
+        cfg = {}
     if not cfg.get("token"):
         if not code:
             print("Agent belum terdaftar. Minta kode pairing dari admin ABAYOS, lalu jalankan dengan --code KODE"); return 1
@@ -8761,7 +8785,8 @@ def run_agent(controller, code=None, name=None):
             st = http_json("%s/api/agent/join/%s?secret=%s" % (controller, res["join_id"], urllib.parse.quote(res["secret"])))
             if st.get("status") == "approved" and st.get("token"):
                 cfg = {"token": st["token"], "node_id": st["node_id"], "controller": controller}
-                with open(cfg_file, "w") as f: json.dump(cfg, f)
+                with open(cfg_file, "w") as f:
+                    json.dump(cfg, f); f.flush(); os.fsync(f.fileno())
                 os.chmod(cfg_file, 0o600)
                 print("Disetujui. Node terdaftar sebagai", st["node_id"]); break
             if st.get("status") in ("rejected", "expired", "revoked"):
